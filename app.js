@@ -1,0 +1,584 @@
+/* 송구영신의 밤 · 찬양 퀴즈 — app.js */
+(function () {
+  'use strict';
+
+  var DATA = window.QUIZ_DATA || { part1: [], part2: [] };
+  var P1 = DATA.part1;
+  var P2 = DATA.part2;
+
+  function $(id) { return document.getElementById(id); }
+
+  var el = {
+    views: { home: $('view-home'), p1: $('view-p1'), p2: $('view-p2') },
+    drawer: $('drawer'), drawerTitle: $('drawer-title'), drawerGrid: $('drawer-grid'),
+    hostToggle: $('host-toggle'), drawerClose: $('drawer-close'),
+    help: $('help'), helpTitle: $('help-title'), helpBody: $('help-body'), helpClose: $('help-close'),
+    // part1
+    p1Counter: $('p1-counter'), p1Steps: $('p1-steps'), p1Prompt: $('p1-prompt'),
+    p1Lines: $('p1-lines'), p1Answer: $('p1-answer'), p1Lyrics: $('p1-lyrics'),
+    p1Artist: $('p1-artist'), p1Title: $('p1-title'), p1Kind: $('p1-kind'),
+    p1Dots: $('p1-dots'), p1Prev: $('p1-prev'), p1Next: $('p1-next'),
+    // part2
+    p2Counter: $('p2-counter'), p2Prompt: document.querySelector('.p2-prompt'),
+    p2Play: $('p2-play'), p2Restart: $('p2-restart'), p2Progress: $('p2-progress'),
+    p2Fill: $('p2-fill'), p2Thumb: $('p2-thumb'), p2Cur: $('p2-cur'), p2Dur: $('p2-dur'),
+    p2Vol: $('p2-vol'), p2LyricsBtn: $('p2-lyrics-btn'), p2AnswerBtn: $('p2-answer-btn'),
+    p2Lyrics: $('p2-lyrics'), p2LyricsNote: $('p2-lyrics-note'), p2LyricsBody: $('p2-lyrics-body'),
+    p2Answer: $('p2-answer'), p2Person: $('p2-person'), p2Song: $('p2-song'),
+    p2Dots: $('p2-dots'), p2Prev: $('p2-prev'), p2Next: $('p2-next')
+  };
+
+  var state = {
+    view: 'home',
+    p1: { idx: 0, stage: 0 },
+    p2: { idx: 0, lyrics: false, answer: false },
+    host: false,
+    drawerPart: null
+  };
+
+  var P1_PROMPTS = [
+    '초성만 보고 찬양 제목을 맞혀보세요',
+    '띄어쓰기 힌트가 열렸습니다 — 제목을 말하고, 해당 부분을 따라 불러야 정답 인정',
+    '끝 글자가 열렸습니다 — 제목을 말하고, 해당 부분을 따라 불러야 정답 인정',
+    '정답 — 제목을 말하고, 해당 부분을 따라 불러 주세요'
+  ];
+  var P1_STEP_NAMES = ['1단계 · 초성 (띄어쓰기 없음)', '2단계 · 띄어쓰기 힌트', '3단계 · 끝 글자 오픈', '정답 공개'];
+  var P2_PROMPT_DEFAULT = '노래를 듣고, <b>누구에 관한 노래</b>인지 맞혀보세요';
+  var P2_PROMPT_ANSWERED = '정답 공개 — 이 노래의 주인공은 누구일까요?';
+
+  /* ---------- helpers ---------- */
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
+    });
+  }
+  function formatTime(sec) {
+    if (!isFinite(sec) || sec < 0) sec = 0;
+    var m = Math.floor(sec / 60);
+    var s = Math.floor(sec % 60);
+    return m + ':' + pad2(s);
+  }
+
+  /* 가사 안의 내부 검수 주석을 화면용 표기로 정돈한다.
+     - [추정: …]  → 밑줄 점선 표현
+     - [청취 불명확] → 배지
+     - [허밍/가사 여부 불명확] → 배지 */
+  function formatLyrics(text) {
+    return esc(text)
+      .replace(/\[추정:\s*([^\]]+?)\s*\]/g, '<span class="guess" title="음원 발음 기준 추정 표현">$1</span>')
+      .replace(/\[청취\s*불명확\]/g, '<span class="unclear" title="정확한 단어를 확정하기 어려운 구간">청취 불명확 구간</span>')
+      .replace(/\[허밍\s*\/\s*가사\s*여부\s*불명확\]/g, '<span class="unclear" title="허밍인지 가사인지 불명확한 구간">허밍 구간</span>');
+  }
+
+  /* ---------- view switching ---------- */
+  function showView(name) {
+    Object.keys(el.views).forEach(function (k) {
+      el.views[k].classList.toggle('is-active', k === name);
+    });
+    state.view = name;
+    document.title = name === 'p1' ? '1부 · 초성 찬양 퀴즈 — 송구영신의 밤'
+      : name === 'p2' ? '2부 · 성경 인물 음악 퀴즈 — 송구영신의 밤'
+      : '송구영신의 밤 · 찬양 퀴즈';
+    if (name !== 'p2') audio.pause();
+  }
+
+  function go(name) {
+    if (name === 'p1') {
+      showView('p1'); renderP1(); syncHash();
+    } else if (name === 'p2') {
+      showView('p2'); loadAudioForCurrent(); renderP2(); syncHash();
+    } else {
+      showView('home'); syncHash();
+    }
+  }
+
+  function syncHash() {
+    var h = '';
+    if (state.view === 'p1') h = '#p1-' + (state.p1.idx + 1) + '-' + (state.p1.stage + 1);
+    else if (state.view === 'p2') h = '#p2-' + (state.p2.idx + 1);
+    try { history.replaceState(null, '', location.pathname + location.search + h); } catch (e) {}
+  }
+
+  function applyHash() {
+    var h = location.hash || '';
+    var m;
+    if ((m = /^#p1-(\d+)(?:-(\d+))?$/.exec(h))) {
+      var i = Math.min(P1.length, Math.max(1, parseInt(m[1], 10))) - 1;
+      var s = Math.min(4, Math.max(1, parseInt(m[2] || '1', 10))) - 1;
+      state.p1 = { idx: i, stage: s };
+      showView('p1'); renderP1();
+      return true;
+    }
+    if ((m = /^#p2-(\d+)$/.exec(h))) {
+      var j = Math.min(P2.length, Math.max(1, parseInt(m[1], 10))) - 1;
+      state.p2 = { idx: j, lyrics: false, answer: false };
+      showView('p2'); loadAudioForCurrent(); renderP2();
+      return true;
+    }
+    showView('home');
+    return false;
+  }
+
+  /* ================= PART 1 ================= */
+  function buildP1Dots() {
+    var frag = document.createDocumentFragment();
+    P1.forEach(function () { frag.appendChild(document.createElement('i')); });
+    el.p1Dots.appendChild(frag);
+  }
+
+  function renderP1() {
+    var idx = state.p1.idx;
+    var stage = state.p1.stage;
+    var r = P1[idx];
+    if (!r) return;
+    el.p1Counter.textContent = 'ROUND ' + (idx + 1) + ' / ' + P1.length;
+
+    // steps
+    var steps = el.p1Steps.querySelectorAll('.step');
+    for (var i = 0; i < steps.length; i++) {
+      steps[i].classList.toggle('active', i === stage);
+      steps[i].classList.toggle('done', i < stage);
+    }
+    el.p1Prompt.textContent = P1_PROMPTS[stage] || '';
+
+    if (stage < 3) {
+      el.p1Answer.hidden = true;
+      el.p1Lines.hidden = false;
+      el.p1Lines.innerHTML = r.stages[stage].map(function (line) {
+        return '<div class="line">' + esc(line) + '</div>';
+      }).join('');
+    } else {
+      el.p1Lines.hidden = true;
+      el.p1Lines.innerHTML = '';
+      el.p1Answer.hidden = false;
+      el.p1Lyrics.innerHTML = r.lyrics.map(function (line) {
+        return '<div>' + esc(line) + '</div>';
+      }).join('');
+      el.p1Artist.textContent = r.artist;
+      el.p1Title.textContent = r.title;
+      el.p1Kind.textContent = r.kind === 'hymn' ? '찬송가' : 'CCM';
+    }
+
+    // dots
+    var dots = el.p1Dots.children;
+    for (var d = 0; d < dots.length; d++) {
+      dots[d].className = d === idx ? 'current' : (d < idx ? 'done' : '');
+    }
+
+    el.p1Prev.disabled = (idx === 0 && stage === 0);
+    el.p1Next.disabled = (idx === P1.length - 1 && stage === 3);
+    syncHash();
+  }
+
+  function p1Next() {
+    if (state.p1.stage < 3) {
+      state.p1.stage++;
+    } else if (state.p1.idx < P1.length - 1) {
+      state.p1.idx++;
+      state.p1.stage = 0;
+    }
+    renderP1();
+  }
+  function p1Prev() {
+    if (state.p1.stage > 0) {
+      state.p1.stage--;
+    } else if (state.p1.idx > 0) {
+      state.p1.idx--;
+      state.p1.stage = 3;
+    }
+    renderP1();
+  }
+
+  /* ================= PART 2 ================= */
+  var audio = new Audio();
+  audio.preload = 'metadata';
+  var audioSrc = '';
+  var dragging = false;
+
+  function buildP2Dots() {
+    var frag = document.createDocumentFragment();
+    P2.forEach(function () { frag.appendChild(document.createElement('i')); });
+    el.p2Dots.appendChild(frag);
+  }
+
+  function loadAudioForCurrent() {
+    var r = P2[state.p2.idx];
+    if (!r) return;
+    if (audioSrc === r.audio) return;
+    audio.pause();
+    audioSrc = r.audio;
+    audio.src = r.audio;
+    audio.load();
+    audio.volume = Number(el.p2Vol.value);
+    updateProgress(0, 0);
+    updatePlayUI(false);
+  }
+
+  function reloadCurrentAudio() {
+    var r = P2[state.p2.idx];
+    if (!r) return;
+    audio.pause();
+    audioSrc = r.audio;
+    audio.src = r.audio;
+    audio.load();
+    audio.volume = Number(el.p2Vol.value);
+  }
+
+  function updatePlayUI(playing) {
+    el.p2Play.textContent = playing ? '⏸' : '▶';
+    el.p2Play.setAttribute('aria-label', playing ? '일시정지' : '재생');
+  }
+
+  function updateProgress(cur, dur) {
+    var pct = (dur && isFinite(dur)) ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
+    el.p2Fill.style.width = pct + '%';
+    el.p2Thumb.style.left = pct + '%';
+    el.p2Cur.textContent = formatTime(cur);
+    el.p2Dur.textContent = formatTime(dur);
+  }
+
+  audio.addEventListener('loadedmetadata', function () {
+    updateProgress(audio.currentTime || 0, audio.duration || 0);
+  });
+  audio.addEventListener('durationchange', function () {
+    updateProgress(audio.currentTime || 0, audio.duration || 0);
+  });
+  audio.addEventListener('timeupdate', function () {
+    if (!dragging) updateProgress(audio.currentTime || 0, audio.duration || 0);
+  });
+  audio.addEventListener('play', function () { updatePlayUI(true); });
+  audio.addEventListener('pause', function () { updatePlayUI(false); });
+  audio.addEventListener('ended', function () {
+    updatePlayUI(false);
+    updateProgress(audio.duration || 0, audio.duration || 0);
+  });
+
+  function togglePlay() {
+    if (!audioSrc) loadAudioForCurrent();
+    if (audio.paused) {
+      var p = audio.play();
+      if (p && p.catch) p.catch(function () { updatePlayUI(false); });
+    } else {
+      audio.pause();
+    }
+  }
+
+  function restartAudio() {
+    if (!audioSrc) loadAudioForCurrent();
+    try { audio.currentTime = 0; } catch (e) {}
+    updateProgress(0, audio.duration || 0);
+  }
+
+  function seekFromX(clientX) {
+    var rect = el.p2Progress.getBoundingClientRect();
+    if (!rect.width) return;
+    var ratio = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+    var dur = audio.duration;
+    if (isFinite(dur) && dur > 0) {
+      try { audio.currentTime = ratio * dur; } catch (e) {}
+      updateProgress(ratio * dur, dur);
+    } else {
+      // metadata not loaded yet: show the visual position only
+      el.p2Fill.style.width = (ratio * 100) + '%';
+      el.p2Thumb.style.left = (ratio * 100) + '%';
+    }
+  }
+
+  el.p2Progress.addEventListener('pointerdown', function (e) {
+    if (!audioSrc) loadAudioForCurrent();
+    dragging = true;
+    try { el.p2Progress.setPointerCapture(e.pointerId); } catch (err) {}
+    seekFromX(e.clientX);
+    e.preventDefault();
+  });
+  el.p2Progress.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    seekFromX(e.clientX);
+  });
+  function endDrag(e) {
+    if (!dragging) return;
+    dragging = false;
+    try { el.p2Progress.releasePointerCapture(e.pointerId); } catch (err) {}
+    updateProgress(audio.currentTime || 0, audio.duration || 0);
+  }
+  el.p2Progress.addEventListener('pointerup', endDrag);
+  el.p2Progress.addEventListener('pointercancel', endDrag);
+
+  el.p2Vol.addEventListener('input', function () {
+    audio.volume = Number(el.p2Vol.value);
+  });
+
+  function lyricsNoteFor(r) {
+    if (!r.lyrics || !r.lyrics.length) return '';
+    var joined = r.lyrics.join(' ');
+    var notes = [];
+    if (/\[추정:/.test(joined)) notes.push('노란 점선 부분은 음원 발음으로 추정한 표현');
+    if (/\[청취\s*불명확\]/.test(joined)) notes.push('배지는 정확한 단어를 확정하기 어려운 구간');
+    if (/\[허밍/.test(joined)) notes.push('배지는 허밍 구간');
+    return notes.length ? notes.join(' · ') : '';
+  }
+
+  function renderP2() {
+    var idx = state.p2.idx;
+    var r = P2[idx];
+    if (!r) return;
+    el.p2Counter.textContent = '문제 ' + pad2(idx + 1) + ' / ' + P2.length;
+    el.p2Prompt.innerHTML = P2_PROMPT_DEFAULT;
+
+    // lyrics
+    el.p2Lyrics.hidden = !state.p2.lyrics;
+    el.p2LyricsBtn.innerHTML = (state.p2.lyrics ? '가사 힌트 숨기기' : '가사 힌트 보기') + ' <kbd>L</kbd>';
+    el.p2LyricsNote.textContent = lyricsNoteFor(r);
+    if (r.hasDoc && r.lyrics && r.lyrics.length) {
+      el.p2LyricsBody.innerHTML = r.lyrics.map(function (line) {
+        return '<p>' + formatLyrics(line) + '</p>';
+      }).join('');
+    } else {
+      el.p2LyricsBody.innerHTML = '<p class="lyrics-empty">이 곡은 원본 가사 문서가 없어 가사 힌트를 제공하지 않습니다. 음원으로 함께 들어 주세요.</p>';
+    }
+
+    // answer
+    el.p2Answer.hidden = !state.p2.answer;
+    el.p2Person.textContent = r.person;
+    el.p2Song.innerHTML = '<span class="ans-song-title">' + esc(r.title) + '</span>';
+    el.p2AnswerBtn.disabled = state.p2.answer;
+
+    // dots
+    var dots = el.p2Dots.children;
+    for (var d = 0; d < dots.length; d++) {
+      dots[d].className = d === idx ? 'current' : (d < idx ? 'done' : '');
+    }
+
+    el.p2Prev.disabled = (idx === 0 && !state.p2.lyrics && !state.p2.answer);
+    el.p2Next.disabled = (idx === P2.length - 1 && state.p2.answer);
+    el.p2Next.innerHTML = (state.p2.answer ? '다음 곡 →' : '다음 단계 →') + ' <kbd>Space</kbd>';
+    syncHash();
+  }
+
+  function p2NextStep() {
+    if (!state.p2.lyrics) {
+      state.p2.lyrics = true;
+    } else if (!state.p2.answer) {
+      state.p2.answer = true;
+    } else if (state.p2.idx < P2.length - 1) {
+      state.p2.idx++;
+      state.p2.lyrics = false;
+      state.p2.answer = false;
+      loadAudioForCurrent();
+    }
+    renderP2();
+  }
+  function p2PrevStep() {
+    if (state.p2.answer) {
+      state.p2.answer = false;
+    } else if (state.p2.lyrics) {
+      state.p2.lyrics = false;
+    } else if (state.p2.idx > 0) {
+      state.p2.idx--;
+      state.p2.lyrics = false;
+      state.p2.answer = false;
+      loadAudioForCurrent();
+    }
+    renderP2();
+  }
+  function toggleLyrics() {
+    state.p2.lyrics = !state.p2.lyrics;
+    renderP2();
+  }
+  function revealAnswer() {
+    state.p2.answer = true;
+    renderP2();
+  }
+  function jumpP2(idx) {
+    state.p2 = { idx: idx, lyrics: false, answer: false };
+    loadAudioForCurrent();
+    renderP2();
+  }
+
+  /* ================= DRAWER (문제 목록) ================= */
+  function openDrawer(part) {
+    state.drawerPart = part;
+    if (part === 'p1') {
+      el.drawerTitle.textContent = '1부 · 초성 찬양 퀴즈 — 전체 ' + P1.length + '곡';
+    } else {
+      el.drawerTitle.textContent = '2부 · 성경 인물 음악 퀴즈 — 전체 ' + P2.length + '곡';
+    }
+    renderDrawerGrid();
+    el.drawer.hidden = false;
+  }
+  function renderDrawerGrid() {
+    var part = state.drawerPart;
+    var html = '';
+    if (part === 'p1') {
+      P1.forEach(function (r, i) {
+        var reveal = state.host
+          ? '<span class="reveal"><b>' + esc(r.label) + '</b><span class="hnote">' + (r.kind === 'hymn' ? '찬송가' : 'CCM') + '</span></span>'
+          : '';
+        html += '<button type="button" class="drawer-item' + (i === state.p1.idx ? ' current' : '') + '" data-i="' + i + '">'
+          + '<span class="num">' + pad2(i + 1) + '번 문제</span>' + reveal + '</button>';
+      });
+    } else if (part === 'p2') {
+      P2.forEach(function (r, i) {
+        var reveal = state.host
+          ? '<span class="reveal"><b>' + esc(r.person) + '</b> · ' + esc(r.title)
+            + '<span class="hnote">' + esc(r.personRaw) + '</span></span>'
+          : '';
+        html += '<button type="button" class="drawer-item' + (i === state.p2.idx ? ' current' : '') + '" data-i="' + i + '">'
+          + '<span class="num">' + pad2(i + 1) + '번 문제</span>' + reveal + '</button>';
+      });
+    }
+    el.drawerGrid.innerHTML = html;
+  }
+  el.drawerGrid.addEventListener('click', function (e) {
+    var btn = e.target.closest('.drawer-item');
+    if (!btn) return;
+    var i = parseInt(btn.getAttribute('data-i'), 10);
+    if (isNaN(i)) return;
+    closeOverlays();
+    if (state.drawerPart === 'p1') {
+      state.p1 = { idx: i, stage: 0 };
+      renderP1();
+    } else {
+      jumpP2(i);
+    }
+  });
+  el.hostToggle.addEventListener('change', function () {
+    state.host = el.hostToggle.checked;
+    renderDrawerGrid();
+  });
+
+  /* ================= HELP ================= */
+  function helpHtml(part) {
+    var keysAll = '<div class="keys"><span><kbd>→</kbd> / <kbd>Space</kbd> 다음 단계</span><span><kbd>←</kbd> 이전</span>'
+      + '<span><kbd>F</kbd> 전체화면</span><span><kbd>H</kbd> 홈</span></div>';
+    if (part === 'p1') {
+      return ''
+        + '<div class="help-rule">제목을 말하고, 해당 부분을 따라 불러야 정답 인정</div>'
+        + '<div class="help-grid">'
+        + '<div class="help-box"><b>1단계</b>초성만 오픈<br>띄어쓰기 없음</div>'
+        + '<div class="help-box"><b>2단계</b>초성만 오픈<br>띄어쓰기 추가</div>'
+        + '<div class="help-box"><b>3단계</b>단어 끝 글자<br>힌트 추가</div>'
+        + '</div>'
+        + '<p>세 단계의 힌트를 순서대로 보여 주고, 마지막에 정답 가사와 곡명을 공개합니다. 점수판과 타이머는 없습니다.</p>'
+        + '<h3>단축키</h3>' + keysAll
+        + '<p>목록 버튼으로 27곡 중 원하는 문제를 바로 열 수 있고, <b>정답 미리보기</b>를 켜면 사회자용 정답이 목록에 표시됩니다.</p>';
+    }
+    if (part === 'p2') {
+      return ''
+        + '<p>노래를 재생해 참가자들이 듣게 한 뒤, 필요하면 <b>가사 힌트</b>를 보여 주고 <b>정답 공개</b>로 성경 인물을 공개합니다.</p>'
+        + '<ul><li>오디오: 재생/일시정지, 처음부터, 진행바 클릭(드래그) 탐색, 볼륨</li>'
+        + '<li>가사 힌트는 기본 숨김 상태이며, 정답 공개 전에만 의미가 있습니다.</li>'
+        + '<li>26번 곡은 원본 가사 문서가 없어 가사 힌트 없이 음원만 제공됩니다.</li></ul>'
+        + '<h3>단축키</h3>'
+        + '<div class="keys"><span><kbd>→</kbd> / <kbd>Space</kbd> 다음 단계 (가사 → 정답 → 다음 곡)</span><span><kbd>←</kbd> 이전</span>'
+        + '<span><kbd>P</kbd> 재생/일시정지</span><span><kbd>L</kbd> 가사 힌트</span><span><kbd>A</kbd> 정답 공개</span>'
+        + '<span><kbd>F</kbd> 전체화면</span><span><kbd>H</kbd> 홈</span></div>'
+        + '<p>목록 버튼으로 26곡 중 원하는 곡을 바로 열 수 있고, <b>정답 미리보기</b>를 켜면 사회자용 정답이 목록에 표시됩니다.</p>';
+    }
+    return ''
+      + '<h3>1부 · 초성 찬양 퀴즈 (27곡)</h3>'
+      + '<p>찬송가와 CCM을 번갈아 배치했습니다. 한 곡마다 1단계(초성·띄어쓰기 없음) → 2단계(띄어쓰기 힌트) → 3단계(끝 글자 오픈) → 정답(가사·곡명) 순서로 넘어갑니다.</p>'
+      + '<div class="help-rule">제목을 말하고, 해당 부분을 따라 불러야 정답 인정</div>'
+      + '<h3>2부 · 성경 인물 음악 퀴즈 (26곡)</h3>'
+      + '<p>노래를 듣고 누구에 관한 노래인지 맞힙니다. 오디오 재생 → 가사 힌트(기본 숨김) → 정답 공개 순서입니다.</p>'
+      + '<h3>단축키</h3>' + keysAll
+      + '<p>2부에서는 <kbd>P</kbd> 재생/일시정지 · <kbd>L</kbd> 가사 힌트 · <kbd>A</kbd> 정답 공개를 더 씁니다.</p>';
+  }
+  function openHelp(part) {
+    el.helpTitle.textContent = part === 'p1' ? '1부 진행 안내' : part === 'p2' ? '2부 진행 안내' : '진행 안내';
+    el.helpBody.innerHTML = helpHtml(part);
+    el.help.hidden = false;
+  }
+
+  function closeOverlays() {
+    el.drawer.hidden = true;
+    el.help.hidden = true;
+  }
+  [el.drawer, el.help].forEach(function (ov) {
+    ov.addEventListener('click', function (e) { if (e.target === ov) closeOverlays(); });
+  });
+  el.drawerClose.addEventListener('click', closeOverlays);
+  el.helpClose.addEventListener('click', closeOverlays);
+
+  /* ================= fullscreen ================= */
+  function toggleFullscreen() {
+    var d = document;
+    if (!d.fullscreenElement) {
+      var p = d.documentElement.requestFullscreen && d.documentElement.requestFullscreen();
+      if (p && p.catch) p.catch(function () {});
+    } else if (d.exitFullscreen) {
+      d.exitFullscreen();
+    }
+  }
+
+  /* ================= events ================= */
+  $('card-p1').addEventListener('click', function () { go('p1'); });
+  $('card-p2').addEventListener('click', function () { go('p2'); });
+  $('home-help').addEventListener('click', function () { openHelp('home'); });
+  $('home-fs').addEventListener('click', toggleFullscreen);
+
+  $('p1-home').addEventListener('click', function () { go('home'); });
+  $('p1-list').addEventListener('click', function () { openDrawer('p1'); });
+  $('p1-help').addEventListener('click', function () { openHelp('p1'); });
+  $('p1-fs').addEventListener('click', toggleFullscreen);
+  el.p1Next.addEventListener('click', p1Next);
+  el.p1Prev.addEventListener('click', p1Prev);
+
+  $('p2-home').addEventListener('click', function () { go('home'); });
+  $('p2-list').addEventListener('click', function () { openDrawer('p2'); });
+  $('p2-help').addEventListener('click', function () { openHelp('p2'); });
+  $('p2-fs').addEventListener('click', toggleFullscreen);
+  el.p2Play.addEventListener('click', togglePlay);
+  el.p2Restart.addEventListener('click', restartAudio);
+  el.p2LyricsBtn.addEventListener('click', toggleLyrics);
+  el.p2AnswerBtn.addEventListener('click', revealAnswer);
+  el.p2Next.addEventListener('click', p2NextStep);
+  el.p2Prev.addEventListener('click', p2PrevStep);
+
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    var key = e.key;
+
+    if (!el.drawer.hidden || !el.help.hidden) {
+      if (key === 'Escape') { e.preventDefault(); closeOverlays(); }
+      return;
+    }
+
+    if (key === 'f' || key === 'F') { e.preventDefault(); toggleFullscreen(); return; }
+    if (key === 'h' || key === 'H') { e.preventDefault(); go('home'); return; }
+    if (key === '?') { e.preventDefault(); openHelp(state.view); return; }
+
+    var tgt = e.target;
+    var inRange = tgt && tgt.tagName === 'INPUT' && tgt.type === 'range';
+
+    if (state.view === 'home') {
+      if (key === '1') { e.preventDefault(); go('p1'); }
+      else if (key === '2') { e.preventDefault(); go('p2'); }
+      return;
+    }
+
+    var isNext = (key === 'ArrowRight' || key === ' ' || key === 'PageDown');
+    var isPrev = (key === 'ArrowLeft' || key === 'PageUp');
+
+    if (state.view === 'p1') {
+      if (isNext) { e.preventDefault(); p1Next(); }
+      else if (isPrev) { e.preventDefault(); p1Prev(); }
+      return;
+    }
+
+    if (state.view === 'p2') {
+      if (key === 'p' || key === 'P') { e.preventDefault(); togglePlay(); return; }
+      if (key === 'l' || key === 'L') { e.preventDefault(); toggleLyrics(); return; }
+      if (key === 'a' || key === 'A') { e.preventDefault(); revealAnswer(); return; }
+      if (inRange && (isPrev || isNext)) return; // let volume slider handle arrows
+      if (isNext) { e.preventDefault(); p2NextStep(); }
+      else if (isPrev) { e.preventDefault(); p2PrevStep(); }
+    }
+  });
+
+  /* ================= init ================= */
+  buildP1Dots();
+  buildP2Dots();
+  applyHash();
+})();

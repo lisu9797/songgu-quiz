@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>송구영신의 밤 · 찬양 퀴즈</title>
+<meta name="description" content="거제교회 송구영신의 밤 진행용 퀴즈 — 1부 초성 찬양 퀴즈 27곡, 2부 성경 인물 음악 퀴즈 26곡">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="bg-glow" aria-hidden="true"></div>
+
+<!-- ================= HOME ================= -->
+<section id="view-home" class="view is-active" aria-label="홈">
+  <div class="home-wrap">
+    <div class="home-head">
+      <p class="home-eyebrow">거제교회 · 송구영신의 밤</p>
+      <h1 class="home-title">찬양 퀴즈</h1>
+      <p class="home-sub">초성으로 푸는 찬양 · 귀로 푸는 성경 인물</p>
+    </div>
+
+    <div class="home-cards">
+      <button type="button" class="home-card" id="card-p1">
+        <span class="card-badge">1부</span>
+        <span class="card-title">초성 찬양 퀴즈</span>
+        <span class="card-desc">초성 3단계 힌트 → 정답 가사<br>찬송가 12곡 · CCM 15곡</span>
+        <span class="card-count"><b>27</b>곡</span>
+        <span class="card-go">시작하기 →</span>
+      </button>
+
+      <button type="button" class="home-card" id="card-p2">
+        <span class="card-badge">2부</span>
+        <span class="card-title">성경 인물 음악 퀴즈</span>
+        <span class="card-desc">노래를 듣고 누구에 관한 노래인지 맞히기<br>가사 힌트 · 정답 공개</span>
+        <span class="card-count"><b>26</b>곡</span>
+        <span class="card-go">시작하기 →</span>
+      </button>
+    </div>
+
+    <div class="home-foot">
+      <button type="button" class="ghost-btn" id="home-help">진행 안내</button>
+      <button type="button" class="ghost-btn" id="home-fs">전체화면 <kbd>F</kbd></button>
+      <span class="home-keys">키보드 <kbd>1</kbd> 1부 · <kbd>2</kbd> 2부 · <kbd>F</kbd> 전체화면</span>
+    </div>
+  </div>
+</section>
+
+<!-- ================= PART 1 ================= -->
+<section id="view-p1" class="view" aria-label="1부 초성 찬양 퀴즈">
+  <header class="topbar">
+    <button type="button" class="nav-btn" id="p1-home">← 홈 <kbd>H</kbd></button>
+    <div class="topbar-title">1부 · 초성 찬양 퀴즈</div>
+    <div class="topbar-right">
+      <span class="counter" id="p1-counter">ROUND 1 / 27</span>
+      <button type="button" class="nav-btn" id="p1-list">목록</button>
+      <button type="button" class="nav-btn" id="p1-help">안내</button>
+      <button type="button" class="nav-btn" id="p1-fs">전체화면 <kbd>F</kbd></button>
+    </div>
+  </header>
+
+  <div class="steps" id="p1-steps">
+    <div class="step" data-step="0"><b>1단계</b><span>초성 · 띄어쓰기 없음</span></div>
+    <div class="step" data-step="1"><b>2단계</b><span>띄어쓰기 힌트</span></div>
+    <div class="step" data-step="2"><b>3단계</b><span>끝 글자 오픈</span></div>
+    <div class="step step-answer" data-step="3"><b>정답</b><span>가사 · 곡명</span></div>
+  </div>
+
+  <main class="p1-main">
+    <p class="p1-prompt" id="p1-prompt">초성을 보고 찬양 제목을 맞혀보세요</p>
+    <div class="p1-lines" id="p1-lines" aria-live="polite"></div>
+    <div class="p1-answer" id="p1-answer" hidden>
+      <div class="answer-lyrics" id="p1-lyrics"></div>
+      <div class="answer-rule" aria-hidden="true"></div>
+      <div class="answer-artist" id="p1-artist"></div>
+      <div class="answer-title" id="p1-title"></div>
+      <div class="answer-kind" id="p1-kind"></div>
+    </div>
+  </main>
+
+  <footer class="p1-footer">
+    <button type="button" class="nav-btn big" id="p1-prev">← 이전 <kbd>←</kbd></button>
+    <div class="progress-dots" id="p1-dots" aria-hidden="true"></div>
+    <button type="button" class="nav-btn big gold" id="p1-next">다음 → <kbd>Space</kbd></button>
+  </footer>
+</section>
+
+<!-- ================= PART 2 ================= -->
+<section id="view-p2" class="view" aria-label="2부 성경 인물 음악 퀴즈">
+  <header class="topbar">
+    <button type="button" class="nav-btn" id="p2-home">← 홈 <kbd>H</kbd></button>
+    <div class="topbar-title">2부 · 성경 인물 음악 퀴즈</div>
+    <div class="topbar-right">
+      <span class="counter" id="p2-counter">문제 01 / 26</span>
+      <button type="button" class="nav-btn" id="p2-list">목록</button>
+      <button type="button" class="nav-btn" id="p2-help">안내</button>
+      <button type="button" class="nav-btn" id="p2-fs">전체화면 <kbd>F</kbd></button>
+    </div>
+  </header>
+
+  <main class="p2-main">
+    <div class="p2-card">
+      <p class="p2-prompt">노래를 듣고, <b>누구에 관한 노래</b>인지 맞혀보세요</p>
+
+      <div class="player" aria-label="오디오 플레이어">
+        <button type="button" class="play-btn" id="p2-play" aria-label="재생/일시정지">▶</button>
+        <div class="player-body">
+          <div class="progress-wrap" id="p2-progress" role="slider" aria-label="재생 위치" tabindex="0">
+            <div class="progress-track">
+              <div class="progress-fill" id="p2-fill"></div>
+              <div class="progress-thumb" id="p2-thumb"></div>
+            </div>
+          </div>
+          <div class="time-row"><span id="p2-cur">0:00</span><span id="p2-dur">0:00</span></div>
+        </div>
+        <button type="button" class="round-btn" id="p2-restart" aria-label="처음부터">⟲</button>
+        <div class="volume">
+          <span aria-hidden="true">🔊</span>
+          <input type="range" id="p2-vol" min="0" max="1" step="0.01" value="1" aria-label="볼륨">
+        </div>
+      </div>
+
+      <div class="p2-actions">
+        <button type="button" class="nav-btn big" id="p2-lyrics-btn">가사 힌트 보기 <kbd>L</kbd></button>
+        <button type="button" class="nav-btn big gold" id="p2-answer-btn">정답 공개 <kbd>A</kbd></button>
+      </div>
+
+      <div class="p2-lyrics" id="p2-lyrics" hidden>
+        <div class="lyrics-head">가사 힌트 <span class="lyrics-note" id="p2-lyrics-note"></span></div>
+        <div class="lyrics-body" id="p2-lyrics-body"></div>
+      </div>
+
+      <div class="p2-answer" id="p2-answer" hidden>
+        <div class="answer-label">정답</div>
+        <div class="answer-person" id="p2-person"></div>
+        <div class="answer-song" id="p2-song"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="p2-footer">
+    <button type="button" class="nav-btn big" id="p2-prev">← 이전 곡 <kbd>←</kbd></button>
+    <div class="p2-keys">Space 다음 단계 · P 재생 · L 가사 · A 정답</div>
+    <button type="button" class="nav-btn big gold" id="p2-next">다음 단계 → <kbd>Space</kbd></button>
+  </footer>
+</section>
+
+<!-- ================= DRAWER (문제 목록) ================= -->
+<div class="overlay" id="drawer" hidden>
+  <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer-head">
+      <h2 id="drawer-title">문제 목록</h2>
+      <label class="host-toggle"><input type="checkbox" id="host-toggle"> 정답 미리보기 <span>(사회자용)</span></label>
+      <button type="button" class="nav-btn" id="drawer-close">닫기 ✕ <kbd>Esc</kbd></button>
+    </div>
+    <div class="drawer-grid" id="drawer-grid"></div>
+  </div>
+</div>
+
+<!-- ================= HELP MODAL ================= -->
+<div class="overlay" id="help" hidden>
+  <div class="help-panel" role="dialog" aria-modal="true" aria-labelledby="help-title">
+    <div class="drawer-head">
+      <h2 id="help-title">진행 안내</h2>
+      <button type="button" class="nav-btn" id="help-close">닫기 ✕ <kbd>Esc</kbd></button>
+    </div>
+    <div class="help-body" id="help-body"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
