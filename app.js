@@ -31,9 +31,11 @@
   var state = {
     view: 'home',
     p1: { idx: 0, stage: 0 },
-    p2: { idx: 0, lyrics: false, answer: false },
+    // step: 0 대기 → 1 재생 시작 → 2 가사 힌트 → 3 정답 공개 → 다음 곡
+    p2: { idx: 0, step: 0, lyrics: false, answer: false },
     host: false,
-    drawerPart: null
+    drawerPart: null,
+    blackout: false
   };
 
   var P1_PROMPTS = [
@@ -44,7 +46,7 @@
   ];
   var P1_STEP_NAMES = ['1단계 · 초성 (띄어쓰기 없음)', '2단계 · 띄어쓰기 힌트', '3단계 · 끝 글자 오픈', '정답 공개'];
   var P2_PROMPT_DEFAULT = '노래를 듣고, <b>누구에 관한 노래</b>인지 맞혀보세요';
-  var P2_PROMPT_ANSWERED = '정답 공개 — 이 노래의 주인공은 누구일까요?';
+  var P2_NEXT_LABELS = ['▶ 재생 시작', '가사 힌트 →', '정답 공개 →', '다음 곡 →'];
 
   /* ---------- helpers ---------- */
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
@@ -112,7 +114,7 @@
     }
     if ((m = /^#p2-(\d+)$/.exec(h))) {
       var j = Math.min(P2.length, Math.max(1, parseInt(m[1], 10))) - 1;
-      state.p2 = { idx: j, lyrics: false, answer: false };
+      state.p2 = { idx: j, step: 0, lyrics: false, answer: false };
       showView('p2'); loadAudioForCurrent(); renderP2();
       return true;
     }
@@ -350,50 +352,92 @@
       dots[d].className = d === idx ? 'current' : (d < idx ? 'done' : '');
     }
 
-    el.p2Prev.disabled = (idx === 0 && !state.p2.lyrics && !state.p2.answer);
-    el.p2Next.disabled = (idx === P2.length - 1 && state.p2.answer);
-    el.p2Next.innerHTML = (state.p2.answer ? '다음 곡 →' : '다음 단계 →') + ' <kbd>Space</kbd>';
+    var step = state.p2.step;
+    el.p2Prev.disabled = (idx === 0 && step === 0 && !state.p2.lyrics && !state.p2.answer);
+    el.p2Next.disabled = (idx === P2.length - 1 && step === 3);
+    el.p2Next.innerHTML = P2_NEXT_LABELS[step] + ' <kbd>Space</kbd>';
     syncHash();
   }
 
+  /* 포인터(프레젠터) 다음 키 한 번으로: 대기 → 재생 시작 → 가사 힌트 → 정답 공개 → 다음 곡 */
   function p2NextStep() {
-    if (!state.p2.lyrics) {
-      state.p2.lyrics = true;
-    } else if (!state.p2.answer) {
-      state.p2.answer = true;
-    } else if (state.p2.idx < P2.length - 1) {
-      state.p2.idx++;
-      state.p2.lyrics = false;
-      state.p2.answer = false;
+    var s = state.p2;
+    if (s.step === 0) {
+      s.step = 1;
+      if (!audioSrc) loadAudioForCurrent();
+      if (audio.paused) {
+        var p = audio.play();
+        if (p && p.catch) p.catch(function () { updatePlayUI(false); });
+      }
+    } else if (s.step === 1) {
+      s.step = 2;
+      s.lyrics = true;
+    } else if (s.step === 2) {
+      s.step = 3;
+      s.answer = true;
+    } else if (s.idx < P2.length - 1) {
+      s.idx++;
+      s.step = 0;
+      s.lyrics = false;
+      s.answer = false;
       loadAudioForCurrent();
     }
     renderP2();
   }
+  /* 포인터 이전 키: 역순으로 되돌아감 (정답 → 가사 → 재생 시작 → 대기 → 이전 곡) */
   function p2PrevStep() {
-    if (state.p2.answer) {
-      state.p2.answer = false;
-    } else if (state.p2.lyrics) {
-      state.p2.lyrics = false;
-    } else if (state.p2.idx > 0) {
-      state.p2.idx--;
-      state.p2.lyrics = false;
-      state.p2.answer = false;
+    var s = state.p2;
+    if (s.step === 3) {
+      s.step = 2;
+      s.answer = false;
+    } else if (s.step === 2) {
+      s.step = 1;
+      s.lyrics = false;
+    } else if (s.step === 1) {
+      s.step = 0;
+      audio.pause();
+    } else if (s.idx > 0) {
+      s.idx--;
+      s.step = 0;
+      s.lyrics = false;
+      s.answer = false;
       loadAudioForCurrent();
     }
     renderP2();
   }
   function toggleLyrics() {
-    state.p2.lyrics = !state.p2.lyrics;
+    var s = state.p2;
+    if (s.lyrics) {
+      s.lyrics = false;
+      if (s.step === 2) s.step = 1;
+    } else {
+      s.lyrics = true;
+      if (s.step < 2) s.step = 2;
+    }
     renderP2();
   }
   function revealAnswer() {
-    state.p2.answer = true;
+    var s = state.p2;
+    s.answer = true;
+    if (s.step < 3) s.step = 3;
     renderP2();
   }
   function jumpP2(idx) {
-    state.p2 = { idx: idx, lyrics: false, answer: false };
+    state.p2 = { idx: idx, step: 0, lyrics: false, answer: false };
     loadAudioForCurrent();
     renderP2();
+  }
+
+  /* ---------- 블랙스크린 (B / . / 포인터) ---------- */
+  var blackoutEl = document.createElement('div');
+  blackoutEl.id = 'blackout';
+  blackoutEl.setAttribute('aria-hidden', 'true');
+  blackoutEl.style.cssText = 'position:fixed;inset:0;z-index:200;background:#000;display:none;cursor:pointer;';
+  blackoutEl.addEventListener('click', function () { setBlackout(false); });
+  document.body.appendChild(blackoutEl);
+  function setBlackout(on) {
+    state.blackout = !!on;
+    blackoutEl.style.display = state.blackout ? 'block' : 'none';
   }
 
   /* ================= DRAWER (문제 목록) ================= */
@@ -450,8 +494,10 @@
 
   /* ================= HELP ================= */
   function helpHtml(part) {
-    var keysAll = '<div class="keys"><span><kbd>→</kbd> / <kbd>Space</kbd> 다음 단계</span><span><kbd>←</kbd> 이전</span>'
-      + '<span><kbd>F</kbd> 전체화면</span><span><kbd>H</kbd> 홈</span></div>';
+    var keysAll = '<div class="keys"><span><kbd>→</kbd> <kbd>↓</kbd> <kbd>PageDown</kbd> <kbd>Space</kbd> <kbd>Enter</kbd> 다음 단계</span>'
+      + '<span><kbd>←</kbd> <kbd>↑</kbd> <kbd>PageUp</kbd> 이전</span><span><kbd>B</kbd> / <kbd>.</kbd> 블랙스크린</span>'
+      + '<span><kbd>F</kbd> 전체화면</span><span><kbd>H</kbd> 홈</span></div>'
+      + '<p>무선 프레젠터(포인터)의 PageDown/PageUp(또는 →/←)만으로 진행됩니다. 블랙스크린은 아무 키로도 닫힙니다.</p>';
     if (part === 'p1') {
       return ''
         + '<div class="help-rule">제목을 말하고, 해당 부분을 따라 불러야 정답 인정</div>'
@@ -467,13 +513,15 @@
     if (part === 'p2') {
       return ''
         + '<p>노래를 재생해 참가자들이 듣게 한 뒤, 필요하면 <b>가사 힌트</b>를 보여 주고 <b>정답 공개</b>로 성경 인물을 공개합니다.</p>'
+        + '<div class="help-rule">포인터 다음 키 순서: ① 재생 시작 → ② 가사 힌트 → ③ 정답 공개 → ④ 다음 곡</div>'
         + '<ul><li>오디오: 재생/일시정지, 처음부터, 진행바 클릭(드래그) 탐색, 볼륨</li>'
         + '<li>가사 힌트는 기본 숨김 상태이며, 정답 공개 전에만 의미가 있습니다.</li>'
         + '<li>26번 곡은 원본 가사 문서가 없어 가사 힌트 없이 음원만 제공됩니다.</li></ul>'
         + '<h3>단축키</h3>'
-        + '<div class="keys"><span><kbd>→</kbd> / <kbd>Space</kbd> 다음 단계 (가사 → 정답 → 다음 곡)</span><span><kbd>←</kbd> 이전</span>'
+        + '<div class="keys"><span><kbd>→</kbd> <kbd>↓</kbd> <kbd>PageDown</kbd> <kbd>Space</kbd> <kbd>Enter</kbd> 다음 단계 (재생 → 가사 → 정답 → 다음 곡)</span>'
+        + '<span><kbd>←</kbd> <kbd>↑</kbd> <kbd>PageUp</kbd> 이전 (역순)</span>'
         + '<span><kbd>P</kbd> 재생/일시정지</span><span><kbd>L</kbd> 가사 힌트</span><span><kbd>A</kbd> 정답 공개</span>'
-        + '<span><kbd>F</kbd> 전체화면</span><span><kbd>H</kbd> 홈</span></div>'
+        + '<span><kbd>B</kbd> / <kbd>.</kbd> 블랙스크린</span><span><kbd>F</kbd> 전체화면</span><span><kbd>H</kbd> 홈</span></div>'
         + '<p>목록 버튼으로 26곡 중 원하는 곡을 바로 열 수 있고, <b>정답 미리보기</b>를 켜면 사회자용 정답이 목록에 표시됩니다.</p>';
     }
     return ''
@@ -536,15 +584,30 @@
   el.p2Next.addEventListener('click', p2NextStep);
   el.p2Prev.addEventListener('click', p2PrevStep);
 
+  /* 무선 프레젠터(포인터)·키보드 공통 키 */
+  var NEXT_KEYS = { ArrowRight: 1, ArrowDown: 1, PageDown: 1, ' ': 1, Spacebar: 1, Enter: 1 };
+  var PREV_KEYS = { ArrowLeft: 1, ArrowUp: 1, PageUp: 1 };
+  function isNextKey(k) { return !!NEXT_KEYS[k]; }
+  function isPrevKey(k) { return !!PREV_KEYS[k]; }
+  function isBlackoutKey(k) { return k === 'b' || k === 'B' || k === '.'; }
+
   document.addEventListener('keydown', function (e) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     var key = e.key;
+
+    // 블랙스크린이 켜져 있으면 아무 동작 키로도 닫는다
+    if (state.blackout) {
+      e.preventDefault();
+      setBlackout(false);
+      return;
+    }
 
     if (!el.drawer.hidden || !el.help.hidden) {
       if (key === 'Escape') { e.preventDefault(); closeOverlays(); }
       return;
     }
 
+    if (isBlackoutKey(key)) { e.preventDefault(); setBlackout(true); return; }
     if (key === 'f' || key === 'F') { e.preventDefault(); toggleFullscreen(); return; }
     if (key === 'h' || key === 'H') { e.preventDefault(); go('home'); return; }
     if (key === '?') { e.preventDefault(); openHelp(state.view); return; }
@@ -558,12 +621,12 @@
       return;
     }
 
-    var isNext = (key === 'ArrowRight' || key === ' ' || key === 'PageDown');
-    var isPrev = (key === 'ArrowLeft' || key === 'PageUp');
+    var nextKey = isNextKey(key);
+    var prevKey = isPrevKey(key);
 
     if (state.view === 'p1') {
-      if (isNext) { e.preventDefault(); p1Next(); }
-      else if (isPrev) { e.preventDefault(); p1Prev(); }
+      if (nextKey) { e.preventDefault(); p1Next(); }
+      else if (prevKey) { e.preventDefault(); p1Prev(); }
       return;
     }
 
@@ -571,14 +634,16 @@
       if (key === 'p' || key === 'P') { e.preventDefault(); togglePlay(); return; }
       if (key === 'l' || key === 'L') { e.preventDefault(); toggleLyrics(); return; }
       if (key === 'a' || key === 'A') { e.preventDefault(); revealAnswer(); return; }
-      if (inRange && (isPrev || isNext)) return; // let volume slider handle arrows
-      if (isNext) { e.preventDefault(); p2NextStep(); }
-      else if (isPrev) { e.preventDefault(); p2PrevStep(); }
+      if (inRange && (prevKey || nextKey)) return; // let volume slider handle arrows
+      if (nextKey) { e.preventDefault(); p2NextStep(); }
+      else if (prevKey) { e.preventDefault(); p2PrevStep(); }
     }
   });
 
   /* ================= init ================= */
   buildP1Dots();
   buildP2Dots();
+  var keysHint = document.querySelector('.p2-keys');
+  if (keysHint) keysHint.textContent = '포인터/키: PageDown·→ 다음 단계(재생→가사→정답→다음 곡) · PageUp·← 이전 · P 재생 · L 가사 · A 정답 · B 블랙스크린';
   applyHash();
 })();
