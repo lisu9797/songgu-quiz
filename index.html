@@ -59,14 +59,13 @@
   </header>
 
   <div class="steps" id="p1-steps">
-    <div class="step" data-step="0"><b>1단계</b><span>초성 · 띄어쓰기 없음</span></div>
-    <div class="step" data-step="1"><b>2단계</b><span>띄어쓰기 힌트</span></div>
-    <div class="step" data-step="2"><b>3단계</b><span>끝 글자 오픈</span></div>
-    <div class="step step-answer" data-step="3"><b>정답</b><span>가사 · 곡명</span></div>
+    <div class="step" data-step="0"><b>1단계</b></div>
+    <div class="step" data-step="1"><b>2단계</b><span>띄어쓰기</span></div>
+    <div class="step" data-step="2"><b>3단계</b><span>끝 글자</span></div>
+    <div class="step step-answer" data-step="3"><b>정답</b></div>
   </div>
 
   <main class="p1-main">
-    <p class="p1-prompt" id="p1-prompt">초성을 보고 찬양 제목을 맞혀보세요</p>
     <div class="p1-lines" id="p1-lines" aria-live="polite"></div>
     <div class="p1-answer" id="p1-answer" hidden>
       <div class="answer-lyrics" id="p1-lyrics"></div>
@@ -103,15 +102,14 @@
 
       <div class="player" aria-label="오디오 플레이어">
         <button type="button" class="play-btn" id="p2-play" aria-label="재생/일시정지">▶</button>
-        <div class="player-body">
-          <div class="progress-wrap" id="p2-progress" role="slider" aria-label="재생 위치" tabindex="0">
-            <div class="progress-track">
-              <div class="progress-fill" id="p2-fill"></div>
-              <div class="progress-thumb" id="p2-thumb"></div>
-            </div>
+        <span class="time" id="p2-cur">0:00</span>
+        <div class="progress-wrap" id="p2-progress" role="slider" aria-label="재생 위치" tabindex="0">
+          <div class="progress-track">
+            <div class="progress-fill" id="p2-fill"></div>
+            <div class="progress-thumb" id="p2-thumb"></div>
           </div>
-          <div class="time-row"><span id="p2-cur">0:00</span><span id="p2-dur">0:00</span></div>
         </div>
+        <span class="time" id="p2-dur">0:00</span>
         <button type="button" class="round-btn" id="p2-restart" aria-label="처음부터">⟲</button>
         <div class="volume">
           <span aria-hidden="true">🔊</span>
@@ -120,8 +118,8 @@
       </div>
 
       <div class="p2-actions">
-        <button type="button" class="nav-btn big" id="p2-lyrics-btn">가사 힌트 보기 <kbd>L</kbd></button>
-        <button type="button" class="nav-btn big gold" id="p2-answer-btn">정답 공개 <kbd>A</kbd></button>
+        <button type="button" class="nav-btn p2-action" id="p2-lyrics-btn">가사 힌트 보기 <kbd>L</kbd></button>
+        <button type="button" class="nav-btn p2-action gold" id="p2-answer-btn">정답 공개 <kbd>A</kbd></button>
       </div>
 
       <div class="p2-lyrics" id="p2-lyrics" hidden>

@@ -14,7 +14,7 @@
     hostToggle: $('host-toggle'), drawerClose: $('drawer-close'),
     help: $('help'), helpTitle: $('help-title'), helpBody: $('help-body'), helpClose: $('help-close'),
     // part1
-    p1Counter: $('p1-counter'), p1Steps: $('p1-steps'), p1Prompt: $('p1-prompt'),
+    p1Counter: $('p1-counter'), p1Steps: $('p1-steps'),
     p1Lines: $('p1-lines'), p1Answer: $('p1-answer'), p1Lyrics: $('p1-lyrics'),
     p1Artist: $('p1-artist'), p1Title: $('p1-title'), p1Kind: $('p1-kind'),
     p1Dots: $('p1-dots'), p1Prev: $('p1-prev'), p1Next: $('p1-next'),
@@ -39,13 +39,6 @@
     blackout: false
   };
 
-  var P1_PROMPTS = [
-    '초성만 보고 찬양 제목을 맞혀보세요',
-    '띄어쓰기 힌트가 열렸습니다 — 제목을 말하고, 해당 부분을 따라 불러야 정답 인정',
-    '끝 글자가 열렸습니다 — 제목을 말하고, 해당 부분을 따라 불러야 정답 인정',
-    '정답 — 제목을 말하고, 해당 부분을 따라 불러 주세요'
-  ];
-  var P1_STEP_NAMES = ['1단계 · 초성 (띄어쓰기 없음)', '2단계 · 띄어쓰기 힌트', '3단계 · 끝 글자 오픈', '정답 공개'];
   var P2_PROMPT_DEFAULT = '노래를 듣고, <b>누구에 관한 노래</b>인지 맞혀보세요';
   var P2_NEXT_LABELS = ['▶ 재생 시작', '가사 힌트 →', '정답 공개 →', '다음 곡 →'];
 
@@ -130,6 +123,16 @@
     el.p1Dots.appendChild(frag);
   }
 
+  /* 1단계(띄어쓰기 없음)는 균일한 글자 간격, 2·3단계는 어절마다 .word 로 묶어
+     어절 안은 촘촘하게(letter-spacing 0.1em), 어절 사이는 넓게(column-gap 1.15em) 보여 준다. */
+  function renderP1Line(line, stage) {
+    if (stage === 0) return '<div class="line plain">' + esc(line) + '</div>';
+    var words = String(line).trim().split(/\s+/);
+    return '<div class="line spaced">' + words.map(function (w) {
+      return '<span class="word">' + esc(w) + '</span>';
+    }).join('') + '</div>';
+  }
+
   function renderP1() {
     var idx = state.p1.idx;
     var stage = state.p1.stage;
@@ -143,13 +146,12 @@
       steps[i].classList.toggle('active', i === stage);
       steps[i].classList.toggle('done', i < stage);
     }
-    el.p1Prompt.textContent = P1_PROMPTS[stage] || '';
 
     if (stage < 3) {
       el.p1Answer.hidden = true;
       el.p1Lines.hidden = false;
       el.p1Lines.innerHTML = r.stages[stage].map(function (line) {
-        return '<div class="line">' + esc(line) + '</div>';
+        return renderP1Line(line, stage);
       }).join('');
     } else {
       el.p1Lines.hidden = true;
