@@ -25,6 +25,7 @@
     p2Vol: $('p2-vol'), p2LyricsBtn: $('p2-lyrics-btn'), p2AnswerBtn: $('p2-answer-btn'),
     p2Lyrics: $('p2-lyrics'), p2LyricsNote: $('p2-lyrics-note'), p2LyricsBody: $('p2-lyrics-body'),
     p2Answer: $('p2-answer'), p2Person: $('p2-person'), p2Song: $('p2-song'),
+    p2Card: document.querySelector('.p2-card'),
     p2Dots: $('p2-dots'), p2Prev: $('p2-prev'), p2Next: $('p2-next')
   };
 
@@ -328,6 +329,7 @@
     if (!r) return;
     el.p2Counter.textContent = '문제 ' + pad2(idx + 1) + ' / ' + P2.length;
     el.p2Prompt.innerHTML = P2_PROMPT_DEFAULT;
+    if (el.p2Card) el.p2Card.classList.toggle('has-lyrics', !!state.p2.lyrics);
 
     // lyrics
     el.p2Lyrics.hidden = !state.p2.lyrics;

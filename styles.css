@@ -674,6 +674,13 @@ kbd {
   gap: 0.35rem;
   min-width: 0;
 }
+.p2-card.has-lyrics .p2-answer { gap: 0.1rem; padding: 0.2rem 0; }
+.p2-card.has-lyrics .answer-person { font-size: clamp(2rem, 5.2vw, 6rem); }
+.p2-card.has-lyrics .answer-song { font-size: clamp(0.95rem, 1.5vw, 1.8rem); }
+.p2-card.has-lyrics .p2-lyrics { max-height: 27vh; }
+.p2-card.has-lyrics .lyrics-body { font-size: clamp(0.86rem, 1.3vw, 1.55rem); }
+.p2-card.has-lyrics { gap: clamp(0.45rem, 1vh, 0.85rem); }
+
 .p2-keys {
   color: var(--muted);
   font-size: clamp(0.72rem, 0.95vw, 1rem);
