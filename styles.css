@@ -20,6 +20,8 @@
 
 * { box-sizing: border-box; }
 
+[hidden] { display: none !important; }
+
 html, body {
   margin: 0;
   padding: 0;
@@ -665,6 +667,13 @@ kbd {
 }
 .answer-song .ans-song-title { color: var(--gold-2); }
 
+.p2-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
 .p2-keys {
   color: var(--muted);
   font-size: clamp(0.72rem, 0.95vw, 1rem);

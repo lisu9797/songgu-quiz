@@ -199,6 +199,7 @@
   var dragging = false;
 
   function buildP2Dots() {
+    if (!el.p2Dots) return;
     var frag = document.createDocumentFragment();
     P2.forEach(function () { frag.appendChild(document.createElement('i')); });
     el.p2Dots.appendChild(frag);
@@ -347,9 +348,11 @@
     el.p2AnswerBtn.disabled = state.p2.answer;
 
     // dots
-    var dots = el.p2Dots.children;
-    for (var d = 0; d < dots.length; d++) {
-      dots[d].className = d === idx ? 'current' : (d < idx ? 'done' : '');
+    if (el.p2Dots) {
+      var dots = el.p2Dots.children;
+      for (var d = 0; d < dots.length; d++) {
+        dots[d].className = d === idx ? 'current' : (d < idx ? 'done' : '');
+      }
     }
 
     var step = state.p2.step;
