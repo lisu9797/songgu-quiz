@@ -677,9 +677,10 @@ kbd {
 .p2-card.has-lyrics .p2-answer { gap: 0.1rem; padding: 0.2rem 0; }
 .p2-card.has-lyrics .answer-person { font-size: clamp(2rem, 5.2vw, 6rem); }
 .p2-card.has-lyrics .answer-song { font-size: clamp(0.95rem, 1.5vw, 1.8rem); }
-.p2-card.has-lyrics .p2-lyrics { max-height: 27vh; }
+.p2-card.has-lyrics .p2-lyrics { max-height: 24vh; padding: 0.65rem 1.2rem; }
 .p2-card.has-lyrics .lyrics-body { font-size: clamp(0.86rem, 1.3vw, 1.55rem); }
-.p2-card.has-lyrics { gap: clamp(0.45rem, 1vh, 0.85rem); }
+.p2-card.has-lyrics .p2-prompt { font-size: clamp(0.98rem, 1.55vw, 1.8rem); }
+.p2-card.has-lyrics { gap: clamp(0.4rem, 0.9vh, 0.7rem); padding-top: clamp(0.7rem, 1.6vw, 1.5rem); padding-bottom: clamp(0.7rem, 1.6vw, 1.5rem); }
 
 .p2-keys {
   color: var(--muted);
