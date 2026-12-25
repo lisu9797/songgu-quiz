@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>송구영신의 밤 · 찬양 퀴즈</title>
-<meta name="description" content="거제교회 송구영신의 밤 진행용 퀴즈 — 1부 초성 찬양 퀴즈 27곡, 2부 성경 인물 음악 퀴즈 26곡">
+<meta name="description" content="거제교회 송구영신의 밤 진행용 퀴즈 — 1부 초성 찬양 퀴즈 17곡(연습 2 · 본게임 15), 2부 성경 인물 음악 퀴즈 17곡(연습 2 · 본게임 15)">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -23,8 +23,8 @@
       <button type="button" class="home-card" id="card-p1">
         <span class="card-badge">1부</span>
         <span class="card-title">초성 찬양 퀴즈</span>
-        <span class="card-desc">초성 3단계 힌트 → 정답 가사<br>찬송가 12곡 · CCM 15곡</span>
-        <span class="card-count"><b>27</b>곡</span>
+        <span class="card-desc">초성 3단계 힌트 → 정답 가사<br>찬송가 9곡 · CCM 8곡</span>
+        <span class="card-count"><b>17</b>곡<small class="card-sub">연습 2 · 본게임 15</small></span>
         <span class="card-go">시작하기 →</span>
       </button>
 
@@ -32,7 +32,7 @@
         <span class="card-badge">2부</span>
         <span class="card-title">성경 인물 음악 퀴즈</span>
         <span class="card-desc">노래를 듣고 누구에 관한 노래인지 맞히기<br>가사 힌트 · 정답 공개</span>
-        <span class="card-count"><b>26</b>곡</span>
+        <span class="card-count"><b>17</b>곡<small class="card-sub">연습 2 · 본게임 15</small></span>
         <span class="card-go">시작하기 →</span>
       </button>
     </div>
@@ -51,7 +51,7 @@
     <button type="button" class="nav-btn" id="p1-home">← 홈 <kbd>H</kbd></button>
     <div class="topbar-title">1부 · 초성 찬양 퀴즈</div>
     <div class="topbar-right">
-      <span class="counter" id="p1-counter">ROUND 1 / 27</span>
+      <span class="counter" id="p1-counter">연습 1 / 2</span>
       <button type="button" class="nav-btn" id="p1-list">목록</button>
       <button type="button" class="nav-btn" id="p1-help">안내</button>
       <button type="button" class="nav-btn" id="p1-fs">전체화면 <kbd>F</kbd></button>
@@ -70,6 +70,7 @@
     <div class="p1-answer" id="p1-answer" hidden>
       <div class="answer-lyrics" id="p1-lyrics"></div>
       <div class="answer-rule" aria-hidden="true"></div>
+      <div class="practice-badge" id="p1-practice" hidden><span class="pb-label">연습문제</span><span class="pb-sub" id="p1-practice-sub"></span></div>
       <div class="answer-artist" id="p1-artist"></div>
       <div class="answer-title" id="p1-title"></div>
       <div class="answer-kind" id="p1-kind"></div>
@@ -89,7 +90,7 @@
     <button type="button" class="nav-btn" id="p2-home">← 홈</button>
     <div class="topbar-title">2부 · 성경 인물 음악 퀴즈</div>
     <div class="topbar-right">
-      <span class="counter" id="p2-counter">문제 01 / 26</span>
+      <span class="counter" id="p2-counter">연습 1 / 2</span>
       <button type="button" class="nav-btn" id="p2-list">목록</button>
       <button type="button" class="nav-btn" id="p2-help">안내</button>
       <button type="button" class="nav-btn" id="p2-fs">전체화면</button>
@@ -128,7 +129,10 @@
       </div>
 
       <div class="p2-answer" id="p2-answer" hidden>
-        <div class="answer-label">정답</div>
+        <div class="answer-label-row">
+          <div class="answer-label">정답</div>
+          <div class="practice-badge" id="p2-practice" hidden><span class="pb-label">연습문제</span><span class="pb-sub" id="p2-practice-sub"></span></div>
+        </div>
         <div class="answer-person" id="p2-person"></div>
         <div class="answer-song" id="p2-song"></div>
       </div>

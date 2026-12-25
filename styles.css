@@ -194,6 +194,15 @@ kbd {
   margin-right: 0.12em;
   font-variant-numeric: tabular-nums;
 }
+.card-count .card-sub {
+  display: block;
+  margin-top: 0.15em;
+  font-size: clamp(0.68rem, 0.82vw, 0.92rem);
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
 .card-go {
   margin-top: auto;
   padding-top: clamp(0.2rem, 1vh, 0.8rem);
@@ -283,6 +292,7 @@ kbd {
   margin-right: 0.3em;
   white-space: nowrap;
 }
+.counter.is-practice { color: var(--gold-2); }
 
 /* ---------- PART 1 ---------- */
 .steps {
@@ -421,6 +431,43 @@ kbd {
   letter-spacing: 0.14em;
 }
 
+/* ---------- 연습문제 배지 (정답 공개 화면 전용) ---------- */
+.practice-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.28em 0.95em 0.3em 1.05em;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #fff6d8 0%, var(--gold-2) 38%, var(--gold) 100%);
+  color: #1a1405;
+  border: 2px solid rgba(255, 246, 216, 0.92);
+  font-weight: 900;
+  font-size: clamp(1rem, 1.6vw, 1.75rem);
+  line-height: 1.15;
+  letter-spacing: 0.14em;
+  box-shadow: 0 0 0 3px rgba(232, 185, 85, 0.22), 0 10px 30px rgba(232, 185, 85, 0.4);
+  white-space: nowrap;
+  animation: practicePulse 2.2s ease-in-out infinite;
+}
+.practice-badge .pb-sub {
+  font-size: 0.68em;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding-left: 0.6em;
+  border-left: 2px solid rgba(26, 20, 5, 0.3);
+  opacity: 0.82;
+}
+.practice-badge .pb-sub:empty { display: none; }
+@keyframes practicePulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(232, 185, 85, 0.22), 0 10px 30px rgba(232, 185, 85, 0.4); }
+  50% { box-shadow: 0 0 0 5px rgba(232, 185, 85, 0.34), 0 10px 36px rgba(246, 216, 140, 0.62); }
+}
+.p2-answer .practice-badge {
+  font-size: clamp(0.82rem, 1.12vw, 1.28rem);
+  padding: 0.2em 0.8em 0.22em 0.9em;
+  gap: 0.42em;
+}
+
 .p1-footer, .p2-footer {
   display: flex;
   align-items: center;
@@ -446,6 +493,13 @@ kbd {
 }
 .progress-dots i.done { background: rgba(232, 185, 85, 0.45); }
 .progress-dots i.current { background: var(--gold-2); transform: scale(1.35); box-shadow: 0 0 10px rgba(232, 185, 85, 0.7); }
+.progress-dots i.practice {
+  border: 1.5px solid var(--gold);
+  border-radius: 3px;
+  background: rgba(232, 185, 85, 0.1);
+}
+.progress-dots i.practice.done { background: rgba(232, 185, 85, 0.55); }
+.progress-dots i.practice.current { background: var(--gold-2); }
 
 /* ---------- PART 2 ---------- */
 .p2-main {
@@ -662,6 +716,12 @@ kbd {
   font-weight: 800;
   padding-left: 0.4em;
 }
+.answer-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7em;
+}
 .answer-person {
   font-family: var(--font-serif);
   font-size: clamp(3rem, 8.6vw, 10rem);
@@ -783,6 +843,17 @@ kbd {
 }
 .drawer-item:hover { border-color: var(--gold); background: rgba(232, 185, 85, 0.12); }
 .drawer-item.current { border-color: var(--gold); background: rgba(232, 185, 85, 0.16); }
+.drawer-item.practice { border-color: rgba(232, 185, 85, 0.55); background: rgba(232, 185, 85, 0.09); }
+.drawer-item .tag {
+  display: inline-block;
+  padding: 0.06em 0.6em;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 185, 85, 0.55);
+  color: var(--gold-2);
+  font-size: clamp(0.66rem, 0.78vw, 0.85rem);
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
 .drawer-item .num {
   font-weight: 800;
   font-size: clamp(0.85rem, 1.05vw, 1.1rem);

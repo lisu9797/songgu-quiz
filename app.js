@@ -16,6 +16,7 @@
     // part1
     p1Counter: $('p1-counter'), p1Steps: $('p1-steps'),
     p1Lines: $('p1-lines'), p1Answer: $('p1-answer'), p1Lyrics: $('p1-lyrics'),
+    p1Practice: $('p1-practice'), p1PracticeSub: $('p1-practice-sub'),
     p1Artist: $('p1-artist'), p1Title: $('p1-title'), p1Kind: $('p1-kind'),
     p1Dots: $('p1-dots'), p1Prev: $('p1-prev'), p1Next: $('p1-next'),
     // part2
@@ -25,6 +26,7 @@
     p2Vol: $('p2-vol'), p2LyricsBtn: $('p2-lyrics-btn'), p2AnswerBtn: $('p2-answer-btn'),
     p2Lyrics: $('p2-lyrics'), p2LyricsNote: $('p2-lyrics-note'), p2LyricsBody: $('p2-lyrics-body'),
     p2Answer: $('p2-answer'), p2Person: $('p2-person'), p2Song: $('p2-song'),
+    p2Practice: $('p2-practice'), p2PracticeSub: $('p2-practice-sub'),
     p2Card: document.querySelector('.p2-card'),
     p2Dots: $('p2-dots'), p2Prev: $('p2-prev'), p2Next: $('p2-next')
   };
@@ -44,6 +46,25 @@
 
   /* ---------- helpers ---------- */
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+  function isPractice(r) { return !!(r && r.practice); }
+  function practiceCount(list) {
+    var n = 0;
+    for (var i = 0; i < list.length; i++) if (isPractice(list[i])) n++;
+    return n;
+  }
+  /* 연습문제(1·2번)는 "연습 1 / 2", 본게임은 1부터 다시 센다: ROUND 1 / 15 · 문제 01 / 15 */
+  function counterText(list, idx, gamePrefix) {
+    var pc = practiceCount(list);
+    if (isPractice(list[idx])) return '연습 ' + (idx + 1) + ' / ' + pc;
+    var gameNo = idx - pc + 1;          // 연습 2곡 다음이 본게임 1번
+    return gamePrefix === 'round'
+      ? 'ROUND ' + gameNo + ' / ' + (list.length - pc)
+      : '문제 ' + pad2(gameNo) + ' / ' + (list.length - pc);
+  }
+  function practiceSubText(list, idx) {
+    if (!isPractice(list[idx])) return '';
+    return '연습 ' + (idx + 1) + ' / ' + practiceCount(list);
+  }
   function esc(s) {
     return String(s).replace(/[&<>"]/g, function (c) {
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c];
@@ -119,7 +140,11 @@
   /* ================= PART 1 ================= */
   function buildP1Dots() {
     var frag = document.createDocumentFragment();
-    P1.forEach(function () { frag.appendChild(document.createElement('i')); });
+    P1.forEach(function (r) {
+      var i = document.createElement('i');
+      if (isPractice(r)) i.className = 'practice';
+      frag.appendChild(i);
+    });
     el.p1Dots.appendChild(frag);
   }
 
@@ -138,7 +163,8 @@
     var stage = state.p1.stage;
     var r = P1[idx];
     if (!r) return;
-    el.p1Counter.textContent = 'ROUND ' + (idx + 1) + ' / ' + P1.length;
+    el.p1Counter.textContent = counterText(P1, idx, 'round');
+    el.p1Counter.classList.toggle('is-practice', isPractice(r));
 
     // steps
     var steps = el.p1Steps.querySelectorAll('.step');
@@ -160,6 +186,8 @@
       el.p1Lyrics.innerHTML = r.lyrics.map(function (line) {
         return '<div>' + esc(line) + '</div>';
       }).join('');
+      el.p1Practice.hidden = !isPractice(r);
+      el.p1PracticeSub.textContent = practiceSubText(P1, idx);
       el.p1Artist.textContent = r.artist;
       el.p1Title.textContent = r.title;
       el.p1Kind.textContent = r.kind === 'hymn' ? '찬송가' : 'CCM';
@@ -168,7 +196,7 @@
     // dots
     var dots = el.p1Dots.children;
     for (var d = 0; d < dots.length; d++) {
-      dots[d].className = d === idx ? 'current' : (d < idx ? 'done' : '');
+      dots[d].className = (isPractice(P1[d]) ? 'practice ' : '') + (d === idx ? 'current' : (d < idx ? 'done' : ''));
     }
 
     el.p1Prev.disabled = (idx === 0 && stage === 0);
@@ -204,7 +232,11 @@
   function buildP2Dots() {
     if (!el.p2Dots) return;
     var frag = document.createDocumentFragment();
-    P2.forEach(function () { frag.appendChild(document.createElement('i')); });
+    P2.forEach(function (r) {
+      var i = document.createElement('i');
+      if (isPractice(r)) i.className = 'practice';
+      frag.appendChild(i);
+    });
     el.p2Dots.appendChild(frag);
   }
 
@@ -337,7 +369,8 @@
     var idx = state.p2.idx;
     var r = P2[idx];
     if (!r) return;
-    el.p2Counter.textContent = '문제 ' + pad2(idx + 1) + ' / ' + P2.length;
+    el.p2Counter.textContent = counterText(P2, idx, 'q');
+    el.p2Counter.classList.toggle('is-practice', isPractice(r));
     el.p2Prompt.innerHTML = P2_PROMPT_DEFAULT;
     if (el.p2Card) el.p2Card.classList.toggle('has-lyrics', !!state.p2.lyrics);
 
@@ -355,6 +388,8 @@
 
     // answer
     el.p2Answer.hidden = !state.p2.answer;
+    el.p2Practice.hidden = !isPractice(r);
+    el.p2PracticeSub.textContent = practiceSubText(P2, idx);
     el.p2Person.textContent = r.person;
     el.p2Song.innerHTML = '<span class="ans-song-title">' + esc(r.title) + '</span>';
     el.p2AnswerBtn.disabled = state.p2.answer;
@@ -363,7 +398,7 @@
     if (el.p2Dots) {
       var dots = el.p2Dots.children;
       for (var d = 0; d < dots.length; d++) {
-        dots[d].className = d === idx ? 'current' : (d < idx ? 'done' : '');
+        dots[d].className = (isPractice(P2[d]) ? 'practice ' : '') + (d === idx ? 'current' : (d < idx ? 'done' : ''));
       }
     }
 
@@ -460,12 +495,18 @@
   function openDrawer(part) {
     state.drawerPart = part;
     if (part === 'p1') {
-      el.drawerTitle.textContent = '1부 · 초성 찬양 퀴즈 — 전체 ' + P1.length + '곡';
+      el.drawerTitle.textContent = '1부 · 초성 찬양 퀴즈 — 전체 ' + P1.length + '곡 (연습 ' + practiceCount(P1) + ' · 본게임 ' + (P1.length - practiceCount(P1)) + ')';
     } else {
-      el.drawerTitle.textContent = '2부 · 성경 인물 음악 퀴즈 — 전체 ' + P2.length + '곡';
+      el.drawerTitle.textContent = '2부 · 성경 인물 음악 퀴즈 — 전체 ' + P2.length + '곡 (연습 ' + practiceCount(P2) + ' · 본게임 ' + (P2.length - practiceCount(P2)) + ')';
     }
     renderDrawerGrid();
     el.drawer.hidden = false;
+  }
+  function drawerNum(list, i) {
+    var r = list[i];
+    var pc = practiceCount(list);
+    if (isPractice(r)) return '연습 ' + (i + 1);
+    return pad2(i - pc + 1) + '번 문제';
   }
   function renderDrawerGrid() {
     var part = state.drawerPart;
@@ -475,8 +516,9 @@
         var reveal = state.host
           ? '<span class="reveal"><b>' + esc(r.label) + '</b><span class="hnote">' + (r.kind === 'hymn' ? '찬송가' : 'CCM') + '</span></span>'
           : '';
-        html += '<button type="button" class="drawer-item' + (i === state.p1.idx ? ' current' : '') + '" data-i="' + i + '">'
-          + '<span class="num">' + pad2(i + 1) + '번 문제</span>' + reveal + '</button>';
+        html += '<button type="button" class="drawer-item' + (isPractice(r) ? ' practice' : '') + (i === state.p1.idx ? ' current' : '') + '" data-i="' + i + '">'
+          + '<span class="num">' + drawerNum(P1, i) + '</span>'
+          + (isPractice(r) ? '<span class="tag">연습문제</span>' : '') + reveal + '</button>';
       });
     } else if (part === 'p2') {
       P2.forEach(function (r, i) {
@@ -484,8 +526,9 @@
           ? '<span class="reveal"><b>' + esc(r.person) + '</b> · ' + esc(r.title)
             + '<span class="hnote">' + esc(r.personRaw) + '</span></span>'
           : '';
-        html += '<button type="button" class="drawer-item' + (i === state.p2.idx ? ' current' : '') + '" data-i="' + i + '">'
-          + '<span class="num">' + pad2(i + 1) + '번 문제</span>' + reveal + '</button>';
+        html += '<button type="button" class="drawer-item' + (isPractice(r) ? ' practice' : '') + (i === state.p2.idx ? ' current' : '') + '" data-i="' + i + '">'
+          + '<span class="num">' + drawerNum(P2, i) + '</span>'
+          + (isPractice(r) ? '<span class="tag">연습문제</span>' : '') + reveal + '</button>';
       });
     }
     el.drawerGrid.innerHTML = html;
@@ -523,8 +566,9 @@
         + '<div class="help-box"><b>3단계</b>단어 끝 글자<br>힌트 추가</div>'
         + '</div>'
         + '<p>세 단계의 힌트를 순서대로 보여 주고, 마지막에 정답 가사와 곡명을 공개합니다. 점수판과 타이머는 없습니다.</p>'
+        + '<p>처음 두 문제(1·2번)는 <b>연습문제</b>이며, 정답 화면에 <b>연습문제</b> 배지가 표시됩니다. 3번부터가 본게임(ROUND 1~15)입니다.</p>'
         + '<h3>단축키</h3>' + keysAll
-        + '<p>목록 버튼으로 27곡 중 원하는 문제를 바로 열 수 있고, <b>정답 미리보기</b>를 켜면 사회자용 정답이 목록에 표시됩니다.</p>';
+        + '<p>목록 버튼으로 17곡 중 원하는 문제를 바로 열 수 있고, <b>정답 미리보기</b>를 켜면 사회자용 정답이 목록에 표시됩니다.</p>';
     }
     if (part === 'p2') {
       return ''
@@ -532,20 +576,20 @@
         + '<div class="help-rule">포인터 다음 키 순서: ① 재생 시작 → ② 가사 표시 → ③ 정답 공개 → ④ 다음 문제</div>'
         + '<ul><li>오디오: 재생/일시정지, 처음부터, 진행바 클릭(드래그) 탐색, 볼륨</li>'
         + '<li>가사 힌트는 기본 숨김 상태이며, 정답 공개 전에만 의미가 있습니다.</li>'
-        + '<li>26번 곡은 원본 가사 문서가 없어 가사 힌트 없이 음원만 제공됩니다.</li></ul>'
+        + '<li>처음 두 곡(1·2번)은 <b>연습문제</b>이며, 정답 화면에 <b>연습문제</b> 배지가 표시됩니다. 3번부터가 본게임(문제 01~15)입니다.</li></ul>'
         + '<h3>단축키</h3>'
         + '<div class="keys"><span><kbd>→</kbd> <kbd>↓</kbd> <kbd>PageDown</kbd> <kbd>Space</kbd> <kbd>Enter</kbd> 다음 단계 (재생 → 가사 → 정답 → 다음 문제)</span>'
         + '<span><kbd>←</kbd> <kbd>↑</kbd> <kbd>PageUp</kbd> 이전 (역순)</span>'
         + '<span><kbd>P</kbd> 재생/일시정지</span><span><kbd>L</kbd> 가사 힌트</span><span><kbd>A</kbd> 정답 공개</span>'
         + '<span><kbd>B</kbd> / <kbd>.</kbd> 블랙스크린</span><span><kbd>F</kbd> 전체화면</span><span><kbd>H</kbd> 홈</span></div>'
-        + '<p>목록 버튼으로 26곡 중 원하는 곡을 바로 열 수 있고, <b>정답 미리보기</b>를 켜면 사회자용 정답이 목록에 표시됩니다.</p>';
+        + '<p>목록 버튼으로 17곡 중 원하는 곡을 바로 열 수 있고, <b>정답 미리보기</b>를 켜면 사회자용 정답이 목록에 표시됩니다.</p>';
     }
     return ''
-      + '<h3>1부 · 초성 찬양 퀴즈 (27곡)</h3>'
-      + '<p>찬송가와 CCM을 번갈아 배치했습니다. 한 곡마다 1단계(초성·띄어쓰기 없음) → 2단계(띄어쓰기 힌트) → 3단계(끝 글자 오픈) → 정답(가사·곡명) 순서로 넘어갑니다.</p>'
+      + '<h3>1부 · 초성 찬양 퀴즈 (17곡)</h3>'
+      + '<p>찬송가와 CCM을 번갈아 배치했습니다. 처음 두 문제(1·2번)는 연습문제이고, 3번부터 본게임 15문제입니다. 한 곡마다 1단계(초성·띄어쓰기 없음) → 2단계(띄어쓰기 힌트) → 3단계(끝 글자 오픈) → 정답(가사·곡명) 순서로 넘어갑니다.</p>'
       + '<div class="help-rule">제목을 말하고, 해당 부분을 따라 불러야 정답 인정</div>'
-      + '<h3>2부 · 성경 인물 음악 퀴즈 (26곡)</h3>'
-      + '<p>노래를 듣고 누구에 관한 노래인지 맞힙니다. 오디오 재생 → 가사 힌트(기본 숨김) → 정답 공개 순서입니다.</p>'
+      + '<h3>2부 · 성경 인물 음악 퀴즈 (17곡)</h3>'
+      + '<p>노래를 듣고 누구에 관한 노래인지 맞힙니다. 처음 두 곡(1·2번)은 연습문제이고, 3번부터 본게임 15문제입니다. 오디오 재생 → 가사 힌트(기본 숨김) → 정답 공개 순서입니다.</p>'
       + '<h3>단축키</h3>' + keysAll
       + '<p>2부에서는 <kbd>P</kbd> 재생/일시정지 · <kbd>L</kbd> 가사 힌트 · <kbd>A</kbd> 정답 공개를 더 씁니다.</p>';
   }
