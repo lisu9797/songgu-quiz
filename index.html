@@ -56,7 +56,7 @@
       <div class="bz-panel-msg" id="bz-msg" aria-live="polite">방 코드를 입력해 연결하거나(예: XVJB — 기존 기록 표시) 새 테스트 방(T***)을 만드세요.</div>
       <div class="bz-panel-row bz-test-row">
         <button type="button" class="nav-btn gold bz-test5" id="bz-test5">🧪 5문제 빠른 테스트 <small>1부 3곡 → 2부 2곡</small></button>
-        <span class="bz-panel-hint">진행 중 <kbd>R</kbd> 초기화 · <kbd>K</kbd> 잠금/열기 · <kbd>Q</kbd> 참가자 QR · <kbd>Z</kbd> 배너</span>
+        <span class="bz-panel-hint">다음 문제로 넘기면 자동 초기화 (수동: <kbd>R</kbd>) · <kbd>K</kbd> 잠금/열기 · <kbd>Q</kbd> 참가자 QR · <kbd>Z</kbd> 배너</span>
       </div>
     </section>
 
@@ -188,7 +188,7 @@
 <aside class="bz-banner" id="bz-banner" aria-live="polite" hidden>
   <div class="bz-idle" id="bz-idle">
     <span class="bz-bell" aria-hidden="true">🔔</span>
-    <span class="bz-idle-text">방 <b id="bz-idle-code">XXXX</b> · 대기 중 (R 초기화)</span>
+    <span class="bz-idle-text">방 <b id="bz-idle-code">XXXX</b> · 대기 중 · 다음 문제로 넘기면 자동 초기화 (수동: R)</span>
     <span class="bz-idle-lock" id="bz-idle-lock" hidden>🔒 잠김 (K 열기)</span>
   </div>
   <div class="bz-winner" id="bz-winner" hidden>
@@ -238,7 +238,7 @@
         <div class="qr-room">방 코드 <b id="qr-room-code">—</b></div>
         <div class="qr-url" id="qr-url"></div>
         <p>스마트폰 카메라로 QR을 찍거나 위 주소를 열어 <b>이름·팀</b>을 입력하고, 큰 부저 버튼을 누르면 됩니다.</p>
-        <p class="qr-keys"><kbd>R</kbd> 초기화·다시 열기 · <kbd>K</kbd> 잠금/열기 · <kbd>Q</kbd> QR 닫기 · <kbd>Z</kbd> 배너 표시/숨김</p>
+        <p class="qr-keys"><kbd>R</kbd> 초기화 (다음 문제로 넘기면 자동) · <kbd>K</kbd> 잠금/열기 · <kbd>Q</kbd> QR 닫기 · <kbd>Z</kbd> 배너 표시/숨김</p>
       </div>
     </div>
   </div>

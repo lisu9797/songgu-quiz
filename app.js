@@ -230,15 +230,19 @@
   }
 
   function p1Next() {
+    var prevQ = bzCurrentQKey();   // 다음 문제로 넘어갈 때만 부저 자동 초기화(같은 문제의 단계 전환은 유지)
     if (state.p1.stage < 3) {
       state.p1.stage++;
     } else if (state.p1.idx < p1Len() - 1) {
       state.p1.idx++;
       state.p1.stage = 0;
+      bzOnNextQuestion(prevQ);
     } else if (state.test.active) {
       // 5문제 테스트: 1부 마지막 문제 정답 다음 → 2부 테스트 첫 곡
       state.p2 = { idx: 0, step: 0, lyrics: false, answer: false };
+      bzSnapshotResult(prevQ);
       go('p2');
+      bzOnNextQuestion(prevQ);
       return;
     }
     renderP1();
@@ -446,11 +450,13 @@
       s.step = 3;
       s.answer = true;
     } else if (s.idx < p2Len() - 1) {
+      var prevQ = bzCurrentQKey();   // 다음 곡으로 넘어갈 때만 부저 자동 초기화
       s.idx++;
       s.step = 0;
       s.lyrics = false;
       s.answer = false;
       loadAudioForCurrent();
+      bzOnNextQuestion(prevQ);
     } else if (state.test.active) {
       // 5문제 테스트: 2부 마지막 곡 다음 → 테스트 완료 화면
       finishTest();
@@ -612,9 +618,9 @@
     var keysAll = '<div class="keys"><span><kbd>→</kbd> <kbd>↓</kbd> <kbd>PageDown</kbd> <kbd>Space</kbd> <kbd>Enter</kbd> 다음 단계</span>'
       + '<span><kbd>←</kbd> <kbd>↑</kbd> <kbd>PageUp</kbd> 이전</span><span><kbd>B</kbd> / <kbd>.</kbd> 블랙스크린</span>'
       + '<span><kbd>F</kbd> 전체화면</span><span><kbd>H</kbd> 홈</span>'
-      + '<span><kbd>R</kbd> 부저 초기화·다시 열기</span><span><kbd>K</kbd> 부저 잠금/열기</span><span><kbd>Q</kbd> 참가자 QR</span><span><kbd>Z</kbd> 부저 배너 표시/숨김</span></div>'
+      + '<span><kbd>R</kbd> 부저 초기화·다시 열기 (다음 문제로 넘기면 자동)</span><span><kbd>K</kbd> 부저 잠금/열기</span><span><kbd>Q</kbd> 참가자 QR</span><span><kbd>Z</kbd> 부저 배너 표시/숨김</span></div>'
       + '<p>무선 프레젠터(포인터)의 PageDown/PageUp(또는 →/←)만으로 진행됩니다. 블랙스크린은 아무 키로도 닫힙니다.</p>'
-      + '<p>🔔 실시간 부저(테스트): 홈에서 방을 연결하면 1부·2부 화면 왼쪽 위에 부저 배너가 뜹니다. 누군가 누르면 1등 이름(팀)과 2·3등의 시간차가 보입니다. <kbd>R</kbd> 초기화(다시 열기) · <kbd>K</kbd> 잠금/열기 · <kbd>Q</kbd> 참가자 QR · <kbd>Z</kbd> 배너 숨김. 홈의 <b>🧪 5문제 빠른 테스트</b>는 1부 3곡 → 2부 2곡만 진행하고, 전체 덱(27곡·26곡)은 그대로 둡니다.</p>';
+      + '<p>🔔 실시간 부저(테스트): 홈에서 방을 연결하면 1부·2부 화면 왼쪽 위에 부저 배너가 뜹니다. 누군가 누르면 1등 이름(팀)과 2·3등의 시간차가 보입니다. <b>다음 문제로 넘기면 자동 초기화 (수동: <kbd>R</kbd>)</b> — 1부 다음 라운드·2부 다음 곡·2부 테스트로 넘어갈 때 한 번씩 초기화되고, 같은 문제 안의 단계 전환(1→2→3단계, 재생→가사→정답)과 이전 이동에서는 유지됩니다. <kbd>R</kbd> 초기화(다시 열기) · <kbd>K</kbd> 잠금/열기 · <kbd>Q</kbd> 참가자 QR · <kbd>Z</kbd> 배너 숨김. 홈의 <b>🧪 5문제 빠른 테스트</b>는 1부 3곡 → 2부 2곡만 진행하고, 전체 덱(27곡·26곡)은 그대로 둡니다.</p>';
     if (part === 'p1') {
       return ''
         + '<div class="help-rule">제목을 말하고, 해당 부분을 따라 불러야 정답 인정</div>'
@@ -949,15 +955,19 @@
   }
 
   /* ----- 호스트 동작: R 초기화 / K 잠금·열기 ----- */
-  function bzResetRound() {
-    if (!bz.room || !bz.connected) { bzSetMsg('먼저 부저 방을 연결하세요.', 'error'); return; }
+  /* auto=true면 다음 문제로 넘어갈 때 자동 호출된 것 (미연결이면 조용히 넘어감) */
+  function bzResetRound(auto) {
+    if (!bz.room || !bz.connected) {
+      if (!auto) bzSetMsg('먼저 부저 방을 연결하세요.', 'error');
+      return;
+    }
     var code = bz.room;
     var RT = window.SongguRTDB;
     RT.patch('rooms/' + code, {
       state: { roundId: RT.serverNow(), status: 'open' },
       buzzes: null
     }).then(function () {
-      bzSetMsg('방 ' + code + ' · 부저를 초기화하고 다시 열었습니다.', 'ok');
+      bzSetMsg('방 ' + code + ' · ' + (auto ? '다음 문제로 넘어가 부저를 자동 초기화했습니다.' : '부저를 초기화하고 다시 열었습니다.'), 'ok');
     }).catch(function (err) { bzSetMsg('초기화 실패: ' + err.message, 'error'); });
   }
   function bzToggleLock() {
@@ -1144,14 +1154,41 @@
     }
 
     // 5문제 테스트 요약용: 이 라운드가 시작된 문제에 1등 기록
-    if (first && state.test.active && inQuiz) {
-      var qkey = state.view + ':' + (state.view === 'p1' ? state.p1.idx : state.p2.idx);
-      if (!bzRoundOwner[rid]) bzRoundOwner[rid] = qkey;
-      if (bzRoundOwner[rid] === qkey) bzResults[qkey] = { name: first.name, team: first.team, count: ranking.length };
-    }
+    if (state.test.active && inQuiz) bzRecordResult(bzCurrentQKey());
   }
 
   function bzOnViewChange() { bzUpdate(); }
+
+  /* ----- 다음 문제 전환 시 부저 자동 초기화 -----
+     현재 화면이 몇 번째 문제인지 가리키는 키 ('p1:0' / 'p2:3'), 1부·2부가 아니면 null */
+  function bzCurrentQKey() {
+    if (state.view === 'p1') return 'p1:' + state.p1.idx;
+    if (state.view === 'p2') return 'p2:' + state.p2.idx;
+    return null;
+  }
+
+  /* 이 라운드(roundId)가 시작된 문제를 고정하고, 5문제 테스트면 그 문제의 1등을 bzResults에 남긴다.
+     부저를 초기화하기 전에 불러야 요약이 날아가지 않는다. */
+  function bzRecordResult(qkey) {
+    if (!qkey || !bz.data) return;
+    var rid = String((bz.data.state && bz.data.state.roundId) || '0');
+    if (!bzRoundOwner[rid]) bzRoundOwner[rid] = qkey;
+    if (!state.test.active || bzRoundOwner[rid] !== qkey) return;
+    var ranking = bzRanking(bz.data);
+    var first = ranking[0];
+    if (!first) return;
+    bzResults[qkey] = { name: first.name, team: first.team, count: ranking.length };
+  }
+  function bzSnapshotResult(qkey) { bzRecordResult(qkey); }
+
+  /* 문제 키가 실제로 바뀐 경우에만 1회: 직전 문제의 1등을 먼저 기록한 뒤,
+     부저가 연결되어 있으면 R과 똑같이 초기화한다. 같은 문제 안의 단계 전환·이전 이동에는 부르지 않는다. */
+  function bzOnNextQuestion(prevKey) {
+    var nextKey = bzCurrentQKey();
+    if (!prevKey || !nextKey || prevKey === nextKey) return;
+    bzRecordResult(prevKey);
+    if (bz.room && bz.connected) bzResetRound(true);
+  }
 
   /* ----- 초기화 ----- */
   function bzInit() {

@@ -224,11 +224,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold-2); ou
     hint: $('b-hint'), connText: $('b-conn-text')
   };
 
+  var ENTER_GUARD_MS = 500;   // 입장 직후 0.5초 동안은 부저 터치를 무시(입장 터치가 겹쳐 바로 1등으로 찍히는 실수 방지)
   var S = {
     room: null, name: '', team: '', myId: '',
     entered: false, edit: false,
     sub: null, connState: 'idle', data: null, missing: false,
-    myBuzz: null, sending: false, err: ''
+    myBuzz: null, sending: false, err: '',
+    enterGuardUntil: 0
   };
 
   /* ---------- 방 상태 해석 ---------- */
@@ -254,7 +256,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold-2); ou
         ts: ts
       });
     });
-    if (S.myBuzz && !buzzes[S.myId] && isCurrent(S.myBuzz.ts)) list.push(S.myBuzz);
+    if (S.myBuzz && !buzzes[S.myId] && S.myBuzz.rid === roundId() && isCurrent(S.myBuzz.ts)) list.push(S.myBuzz);
     list.sort(function (a, b) { return a.ts - b.ts || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0); });
     return list;
   }
@@ -282,10 +284,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold-2); ou
     showError('');
     S.name = name; S.team = team; S.room = room;
     S.entered = true; S.edit = false; S.myBuzz = null; S.sending = false; S.err = '';
+    S.enterGuardUntil = Date.now() + ENTER_GUARD_MS;
     lsSet(LS.name, name); lsSet(LS.team, team); lsSet(LS.room, room);
     el.room.value = room;
     subscribe(room);
     render();
+    setTimeout(function () { if (S.entered && !S.edit) render(); }, ENTER_GUARD_MS + 20);
   }
   function subscribe(room) {
     if (S.sub) { try { S.sub.close(); } catch (e) {} }
@@ -307,6 +311,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold-2); ou
 
   /* ---------- 누르기 ---------- */
   function press() {
+    if (Date.now() < S.enterGuardUntil) return;   // 입장 직후 0.5초 가드
     if (!S.room || !S.data || S.sending) return;
     if (locked()) return;
     if (myInfo(ranking())) return;
@@ -315,12 +320,13 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold-2); ou
     vibrate(45);
     render();
     var room = S.room;
+    var myRid = roundId();   // 내가 누른 라운드 — 초기화로 roundId가 바뀌면 이전 기록은 내 화면에서도 바로 사라진다
     var buzz = { id: S.myId, name: S.name, team: S.team, ts: { '.sv': 'timestamp' } };
     RT.put('rooms/' + room + '/buzzes/' + S.myId, buzz).then(function (res) {
       if (S.room !== room) { S.sending = false; return; }
       S.sending = false;
       var ts = (res && typeof res.ts === 'number') ? res.ts : RT.serverNow();
-      S.myBuzz = { id: S.myId, name: S.name, team: S.team, ts: ts };
+      S.myBuzz = { id: S.myId, name: S.name, team: S.team, ts: ts, rid: myRid };
       render();
     }).catch(function () {
       if (S.room !== room) return;
@@ -372,11 +378,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--gold-2); ou
       el.status.textContent = '🟢 열림 — 지금 누르세요!';
     }
 
+    var guarded = Date.now() < S.enterGuardUntil;   // 입장 직후 0.5초: 아직 누르지 못한다
     el.buzzer.disabled = !!info || isLocked || S.sending;
-    el.buzzer.classList.toggle('ready', !info && !isLocked && !S.sending);
+    el.buzzer.classList.toggle('ready', !info && !isLocked && !S.sending && !guarded);
     el.buzzer.classList.toggle('pressed', !!info);
     el.buzzer.classList.toggle('locked', !info && isLocked);
-    el.label.textContent = S.sending ? '…' : info ? (info.rank === 1 ? '1등!' : info.rank + '등') : isLocked ? '잠김' : '눌러!';
+    el.label.textContent = S.sending ? '…' : info ? (info.rank === 1 ? '1등!' : info.rank + '등') : isLocked ? '잠김' : guarded ? '준비…' : '눌러!';
 
     if (info) {
       el.result.hidden = false;
