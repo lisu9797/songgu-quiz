@@ -37,6 +37,29 @@
       </button>
     </div>
 
+    <!-- 실시간 부저 (테스트) -->
+    <section class="bz-panel" id="bz-panel" aria-label="실시간 부저 테스트">
+      <div class="bz-panel-head">
+        <span class="bz-panel-title">🔔 실시간 부저 <small>(테스트)</small></span>
+        <span class="bz-conn off" id="bz-conn"><i aria-hidden="true"></i><span id="bz-conn-text">연결 안 됨</span></span>
+      </div>
+      <div class="bz-panel-row">
+        <label class="bz-field"><span>방 코드</span><input id="bz-code-input" type="text" inputmode="text" maxlength="4" placeholder="예: XVJB" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="부저 방 코드 4자리"></label>
+        <button type="button" class="nav-btn" id="bz-connect">연결</button>
+        <button type="button" class="nav-btn" id="bz-new">＋ 새 테스트 방</button>
+        <button type="button" class="nav-btn" id="bz-create-here" hidden>이 코드로 새 방 만들기</button>
+        <button type="button" class="nav-btn" id="bz-qr-btn">QR <kbd>Q</kbd></button>
+        <button type="button" class="nav-btn" id="bz-sound-btn" aria-pressed="false">🔊 소리 켜짐</button>
+        <button type="button" class="nav-btn" id="bz-visible-btn" aria-pressed="true">배너 표시 <kbd>Z</kbd></button>
+        <button type="button" class="nav-btn" id="bz-disconnect">연결 끊기</button>
+      </div>
+      <div class="bz-panel-msg" id="bz-msg" aria-live="polite">방 코드를 입력해 연결하거나(예: XVJB — 기존 기록 표시) 새 테스트 방(T***)을 만드세요.</div>
+      <div class="bz-panel-row bz-test-row">
+        <button type="button" class="nav-btn gold bz-test5" id="bz-test5">🧪 5문제 빠른 테스트 <small>1부 3곡 → 2부 2곡</small></button>
+        <span class="bz-panel-hint">진행 중 <kbd>R</kbd> 초기화 · <kbd>K</kbd> 잠금/열기 · <kbd>Q</kbd> 참가자 QR · <kbd>Z</kbd> 배너</span>
+      </div>
+    </section>
+
     <div class="home-foot">
       <button type="button" class="ghost-btn" id="home-help">진행 안내</button>
       <button type="button" class="ghost-btn" id="home-fs">전체화면 <kbd>F</kbd></button>
@@ -145,6 +168,40 @@
   </footer>
 </section>
 
+<!-- ================= TEST END (5문제 빠른 테스트 완료) ================= -->
+<section id="view-testend" class="view" aria-label="5문제 테스트 완료">
+  <main class="testend-main">
+    <p class="testend-eyebrow">🧪 5문제 빠른 테스트</p>
+    <h1 class="testend-title">테스트 완료!</h1>
+    <p class="testend-sub">1부 초성 찬양 3곡 → 2부 성경 인물 2곡, 5문제를 끝까지 진행했습니다.</p>
+    <ol class="testend-list" id="testend-list"></ol>
+    <p class="testend-note" id="testend-note"></p>
+    <div class="testend-actions">
+      <button type="button" class="nav-btn big gold" id="testend-home">홈으로 돌아가기 <kbd>Enter</kbd></button>
+      <button type="button" class="nav-btn big" id="testend-again">다시 5문제 테스트</button>
+    </div>
+    <p class="testend-foot">전체 덱은 그대로 있습니다 — 홈에서 <b>1부 27곡</b> · <b>2부 26곡</b>을 이어서 진행할 수 있습니다.</p>
+  </main>
+</section>
+
+<!-- ================= 실시간 부저 배너 (1부·2부 위 오버레이) ================= -->
+<aside class="bz-banner" id="bz-banner" aria-live="polite" hidden>
+  <div class="bz-idle" id="bz-idle">
+    <span class="bz-bell" aria-hidden="true">🔔</span>
+    <span class="bz-idle-text">방 <b id="bz-idle-code">XXXX</b> · 대기 중 (R 초기화)</span>
+    <span class="bz-idle-lock" id="bz-idle-lock" hidden>🔒 잠김 (K 열기)</span>
+  </div>
+  <div class="bz-winner" id="bz-winner" hidden>
+    <div class="bz-win-main">
+      <span class="bz-rank">🥇 1등</span>
+      <span class="bz-win-name" id="bz-win-name"></span>
+      <span class="bz-win-team" id="bz-win-team"></span>
+      <span class="bz-win-lock" id="bz-win-lock" hidden>🔒 잠김</span>
+    </div>
+    <div class="bz-win-sub" id="bz-sub"></div>
+  </div>
+</aside>
+
 <!-- ================= DRAWER (문제 목록) ================= -->
 <div class="overlay" id="drawer" hidden>
   <div class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
@@ -168,7 +225,28 @@
   </div>
 </div>
 
+<!-- ================= QR MODAL (참가자 부저) ================= -->
+<div class="overlay" id="qr-modal" hidden>
+  <div class="qr-panel" role="dialog" aria-modal="true" aria-labelledby="qr-title">
+    <div class="drawer-head">
+      <h2 id="qr-title">참가자 부저 QR</h2>
+      <button type="button" class="nav-btn" id="qr-close">닫기 ✕ <kbd>Esc</kbd></button>
+    </div>
+    <div class="qr-body">
+      <div class="qr-code" id="qr-code" aria-label="참가자 부저 페이지 QR 코드"></div>
+      <div class="qr-info">
+        <div class="qr-room">방 코드 <b id="qr-room-code">—</b></div>
+        <div class="qr-url" id="qr-url"></div>
+        <p>스마트폰 카메라로 QR을 찍거나 위 주소를 열어 <b>이름·팀</b>을 입력하고, 큰 부저 버튼을 누르면 됩니다.</p>
+        <p class="qr-keys"><kbd>R</kbd> 초기화·다시 열기 · <kbd>K</kbd> 잠금/열기 · <kbd>Q</kbd> QR 닫기 · <kbd>Z</kbd> 배너 표시/숨김</p>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="data.js"></script>
+<script src="rtdb.js"></script>
+<script src="qrcode.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
