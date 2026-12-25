@@ -24,7 +24,7 @@
     p2Play: $('p2-play'), p2Restart: $('p2-restart'), p2Progress: $('p2-progress'),
     p2Fill: $('p2-fill'), p2Thumb: $('p2-thumb'), p2Cur: $('p2-cur'), p2Dur: $('p2-dur'),
     p2Vol: $('p2-vol'), p2LyricsBtn: $('p2-lyrics-btn'), p2AnswerBtn: $('p2-answer-btn'),
-    p2Lyrics: $('p2-lyrics'), p2LyricsNote: $('p2-lyrics-note'), p2LyricsBody: $('p2-lyrics-body'),
+    p2Lyrics: $('p2-lyrics'), p2LyricsBody: $('p2-lyrics-body'),
     p2Answer: $('p2-answer'), p2Person: $('p2-person'), p2Song: $('p2-song'),
     p2Practice: $('p2-practice'), p2PracticeSub: $('p2-practice-sub'),
     p2Card: document.querySelector('.p2-card'),
@@ -77,15 +77,10 @@
     return m + ':' + pad2(s);
   }
 
-  /* 가사 안의 내부 검수 주석을 화면용 표기로 정돈한다.
-     - [추정: …]  → 밑줄 점선 표현
-     - [청취 불명확] → 배지
-     - [허밍/가사 여부 불명확] → 배지 */
+  /* 가사는 data.js에서 정리된 일반 텍스트를 그대로 화면에 표시한다.
+     (추정 표현 점선·배지·안내 문구 없음) */
   function formatLyrics(text) {
-    return esc(text)
-      .replace(/\[추정:\s*([^\]]+?)\s*\]/g, '<span class="guess" title="음원 발음 기준 추정 표현">$1</span>')
-      .replace(/\[청취\s*불명확\]/g, '<span class="unclear" title="정확한 단어를 확정하기 어려운 구간">청취 불명확 구간</span>')
-      .replace(/\[허밍\s*\/\s*가사\s*여부\s*불명확\]/g, '<span class="unclear" title="허밍인지 가사인지 불명확한 구간">허밍 구간</span>');
+    return esc(text);
   }
 
   /* ---------- view switching ---------- */
@@ -355,16 +350,6 @@
     audio.volume = Number(el.p2Vol.value);
   });
 
-  function lyricsNoteFor(r) {
-    if (!r.lyrics || !r.lyrics.length) return '';
-    var joined = r.lyrics.join(' ');
-    var notes = [];
-    if (/\[추정:/.test(joined)) notes.push('노란 점선 부분은 음원 발음으로 추정한 표현');
-    if (/\[청취\s*불명확\]/.test(joined)) notes.push('배지는 정확한 단어를 확정하기 어려운 구간');
-    if (/\[허밍/.test(joined)) notes.push('배지는 허밍 구간');
-    return notes.length ? notes.join(' · ') : '';
-  }
-
   function renderP2() {
     var idx = state.p2.idx;
     var r = P2[idx];
@@ -372,12 +357,14 @@
     el.p2Counter.textContent = counterText(P2, idx, 'q');
     el.p2Counter.classList.toggle('is-practice', isPractice(r));
     el.p2Prompt.innerHTML = P2_PROMPT_DEFAULT;
-    if (el.p2Card) el.p2Card.classList.toggle('has-lyrics', !!state.p2.lyrics);
+    if (el.p2Card) {
+      el.p2Card.classList.toggle('has-lyrics', !!state.p2.lyrics);
+      el.p2Card.classList.toggle('has-answer', !!state.p2.answer);
+    }
 
     // lyrics
     el.p2Lyrics.hidden = !state.p2.lyrics;
     el.p2LyricsBtn.textContent = state.p2.lyrics ? '가사 힌트 숨기기' : '가사 힌트 보기';
-    el.p2LyricsNote.textContent = lyricsNoteFor(r);
     if (r.hasDoc && r.lyrics && r.lyrics.length) {
       el.p2LyricsBody.innerHTML = r.lyrics.map(function (line) {
         return '<p>' + formatLyrics(line) + '</p>';
