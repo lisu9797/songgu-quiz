@@ -40,7 +40,7 @@
   };
 
   var P2_PROMPT_DEFAULT = '노래를 듣고, <b>누구에 관한 노래</b>인지 맞혀보세요';
-  var P2_NEXT_LABELS = ['▶ 재생 시작', '가사 힌트 →', '정답 공개 →', '다음 곡 →'];
+  var P2_NEXT_LABELS = ['재생 시작 →', '가사 표시 →', '정답 공개 →', '다음 문제 →'];
 
   /* ---------- helpers ---------- */
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
@@ -253,7 +253,15 @@
   audio.addEventListener('timeupdate', function () {
     if (!dragging) updateProgress(audio.currentTime || 0, audio.duration || 0);
   });
-  audio.addEventListener('play', function () { updatePlayUI(true); });
+  audio.addEventListener('play', function () {
+    updatePlayUI(true);
+    /* 상단 재생 버튼·P 키로 먼저 재생을 시작한 경우: 포인터 클릭 순서를 1(재생 중)로 맞춰 둔다.
+       그래야 다음 포인터 클릭 한 번에 바로 '가사 표시'로 넘어간다. */
+    if (state.view === 'p2' && state.p2.step === 0) {
+      state.p2.step = 1;
+      renderP2();
+    }
+  });
   audio.addEventListener('pause', function () { updatePlayUI(false); });
   audio.addEventListener('ended', function () {
     updatePlayUI(false);
@@ -335,7 +343,7 @@
 
     // lyrics
     el.p2Lyrics.hidden = !state.p2.lyrics;
-    el.p2LyricsBtn.innerHTML = (state.p2.lyrics ? '가사 힌트 숨기기' : '가사 힌트 보기') + ' <kbd>L</kbd>';
+    el.p2LyricsBtn.textContent = state.p2.lyrics ? '가사 힌트 숨기기' : '가사 힌트 보기';
     el.p2LyricsNote.textContent = lyricsNoteFor(r);
     if (r.hasDoc && r.lyrics && r.lyrics.length) {
       el.p2LyricsBody.innerHTML = r.lyrics.map(function (line) {
@@ -360,9 +368,10 @@
     }
 
     var step = state.p2.step;
+    var isLastSong = idx === P2.length - 1;
     el.p2Prev.disabled = (idx === 0 && step === 0 && !state.p2.lyrics && !state.p2.answer);
-    el.p2Next.disabled = (idx === P2.length - 1 && step === 3);
-    el.p2Next.innerHTML = P2_NEXT_LABELS[step] + ' <kbd>Space</kbd>';
+    el.p2Next.disabled = (isLastSong && step === 3);
+    el.p2Next.textContent = (isLastSong && step === 3) ? '마지막 곡' : P2_NEXT_LABELS[step];
     syncHash();
   }
 
@@ -520,12 +529,12 @@
     if (part === 'p2') {
       return ''
         + '<p>노래를 재생해 참가자들이 듣게 한 뒤, 필요하면 <b>가사 힌트</b>를 보여 주고 <b>정답 공개</b>로 성경 인물을 공개합니다.</p>'
-        + '<div class="help-rule">포인터 다음 키 순서: ① 재생 시작 → ② 가사 힌트 → ③ 정답 공개 → ④ 다음 곡</div>'
+        + '<div class="help-rule">포인터 다음 키 순서: ① 재생 시작 → ② 가사 표시 → ③ 정답 공개 → ④ 다음 문제</div>'
         + '<ul><li>오디오: 재생/일시정지, 처음부터, 진행바 클릭(드래그) 탐색, 볼륨</li>'
         + '<li>가사 힌트는 기본 숨김 상태이며, 정답 공개 전에만 의미가 있습니다.</li>'
         + '<li>26번 곡은 원본 가사 문서가 없어 가사 힌트 없이 음원만 제공됩니다.</li></ul>'
         + '<h3>단축키</h3>'
-        + '<div class="keys"><span><kbd>→</kbd> <kbd>↓</kbd> <kbd>PageDown</kbd> <kbd>Space</kbd> <kbd>Enter</kbd> 다음 단계 (재생 → 가사 → 정답 → 다음 곡)</span>'
+        + '<div class="keys"><span><kbd>→</kbd> <kbd>↓</kbd> <kbd>PageDown</kbd> <kbd>Space</kbd> <kbd>Enter</kbd> 다음 단계 (재생 → 가사 → 정답 → 다음 문제)</span>'
         + '<span><kbd>←</kbd> <kbd>↑</kbd> <kbd>PageUp</kbd> 이전 (역순)</span>'
         + '<span><kbd>P</kbd> 재생/일시정지</span><span><kbd>L</kbd> 가사 힌트</span><span><kbd>A</kbd> 정답 공개</span>'
         + '<span><kbd>B</kbd> / <kbd>.</kbd> 블랙스크린</span><span><kbd>F</kbd> 전체화면</span><span><kbd>H</kbd> 홈</span></div>'
@@ -650,7 +659,5 @@
   /* ================= init ================= */
   buildP1Dots();
   buildP2Dots();
-  var keysHint = document.querySelector('.p2-keys');
-  if (keysHint) keysHint.textContent = '포인터/키: PageDown·→ 다음 단계(재생→가사→정답→다음 곡) · PageUp·← 이전 · P 재생 · L 가사 · A 정답 · B 블랙스크린';
   applyHash();
 })();
