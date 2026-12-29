@@ -59,6 +59,7 @@
   var p1SkipRevealFx = false;
   var p2SkipRevealFx = false;
   var p2LyricsIdx = -2;
+  var p1RevealFromBack = false;  /* 1부: 뒤로가기로 이전 문제의 정답 화면에 들어온 경우(효과음 생략) */
 
   /* ---------- helpers ---------- */
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
@@ -197,7 +198,7 @@
   var opAudio = new Audio();
   opAudio.preload = 'auto';
   opAudio.loop = true;
-  opAudio.src = 'audio/intro-praise.mp3?v=17';
+  opAudio.src = 'audio/intro-praise.mp3?v=18';
   if (openingEl) openingEl.__audio = opAudio;
   var openingOpen = false;
   var openingLeaving = false;
@@ -798,6 +799,106 @@
     }
   }
 
+  /* ================= ANSWER FANFARE (정답 공개 효과음) =================
+     외부 음원 없이 Web Audio API로 합성 — 오프라인·저작권 안전.
+     · 0.00s C5 → 0.11s E5 → 0.22s G5 : 밝은 벨/실로폰 「딩-동-댕」
+     · 0.34s C5+E5+G5+C6 화음(약 0.75s 자연 감쇠) + E6·G6 은은한 반짝임
+     · master gain 0.40 + 컴프레서로 출력 피크 0.30~0.35 유지(실측 ~0.31) */
+  var fanfareAudio = null;
+
+  function getFanfareAudio() {
+    if (fanfareAudio) return fanfareAudio;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try {
+      var ctx = new AC();
+      var mix = ctx.createGain();
+      mix.gain.value = 1;
+      var out = ctx.createGain();
+      out.gain.value = 0.40;
+      if (ctx.createDynamicsCompressor) {
+        var comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -1;      /* -1 dB */
+        comp.knee.value = 6;
+        comp.ratio.value = 3;
+        comp.attack.value = 0.003;
+        comp.release.value = 0.15;
+        mix.connect(comp);
+        comp.connect(out);
+      } else {
+        mix.connect(out);
+      }
+      out.connect(ctx.destination);
+      fanfareAudio = { ctx: ctx, mix: mix };
+    } catch (e) {
+      fanfareAudio = null;
+    }
+    return fanfareAudio;
+  }
+
+  /* 밝은 벨·실로폰 한 음: triangle 본음 + 부드러운 sine 2배음(overtone), 지수 감쇠 */
+  function fanfareBell(ctx, mix, freq, at, peak, decay, overtone) {
+    try {
+      var osc = ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, at);
+      var g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.linearRampToValueAtTime(peak, at + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + decay);
+      osc.connect(g);
+      g.connect(mix);
+      osc.start(at);
+      osc.stop(at + decay + 0.04);
+
+      if (overtone > 0) {
+        var o2 = ctx.createOscillator();
+        o2.type = 'sine';
+        o2.frequency.setValueAtTime(freq * 2, at);
+        var g2 = ctx.createGain();
+        g2.gain.setValueAtTime(0.0001, at);
+        g2.gain.linearRampToValueAtTime(overtone, at + 0.005);
+        g2.gain.exponentialRampToValueAtTime(0.0001, at + decay * 0.55);
+        o2.connect(g2);
+        g2.connect(mix);
+        o2.start(at);
+        o2.stop(at + decay * 0.55 + 0.04);
+      }
+    } catch (e) {}
+  }
+
+  function playAnswerFanfare() {
+    try {
+      var fa = getFanfareAudio();
+      if (!fa) return false;
+      var ctx = fa.ctx;
+      if (ctx.state === 'suspended' && ctx.resume) {
+        var rp = ctx.resume();
+        if (rp && rp.catch) rp.catch(function () {});
+      }
+      var t0 = ctx.currentTime + 0.02;
+      var mix = fa.mix;
+
+      /* 딩 - 동 - 댕 (C5 → E5 → G5) */
+      fanfareBell(ctx, mix, 523.25, t0 + 0.00, 0.28, 0.50, 0.07);    /* C5 */
+      fanfareBell(ctx, mix, 659.25, t0 + 0.11, 0.28, 0.50, 0.07);    /* E5 */
+      fanfareBell(ctx, mix, 783.99, t0 + 0.22, 0.28, 0.50, 0.07);    /* G5 */
+
+      /* 댕! — C6 메인 + C5·E5·G5 화음 (약 0.75s 자연 감쇠) */
+      fanfareBell(ctx, mix, 523.25, t0 + 0.34, 0.16, 0.75, 0.035);   /* C5 */
+      fanfareBell(ctx, mix, 659.25, t0 + 0.34, 0.16, 0.75, 0.035);   /* E5 */
+      fanfareBell(ctx, mix, 783.99, t0 + 0.34, 0.16, 0.75, 0.035);   /* G5 */
+      fanfareBell(ctx, mix, 1046.50, t0 + 0.34, 0.34, 0.80, 0.085);  /* C6 */
+
+      /* 은은한 반짝임 (E6 · G6) */
+      fanfareBell(ctx, mix, 1318.51, t0 + 0.43, 0.06, 0.45, 0);      /* E6 */
+      fanfareBell(ctx, mix, 1567.98, t0 + 0.49, 0.055, 0.45, 0);     /* G6 */
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   /* ---------- 1·2부 오프닝 타이틀 인트로 ---------- */
   var introEl = el.intro;
   var introActive = false;
@@ -994,10 +1095,14 @@
 
     // 모션: 라운드 전환 슬라이드 / 정답 공개 컨페티 + 연습문제 스탬프
     if (prevIdx !== -1 && idx !== prevIdx) restartClass(el.p1Main, 'round-in');
+    var fromBack = p1RevealFromBack;
+    p1RevealFromBack = false;
     var reveal = stage === 3 && prevStage !== 3 && prevIdx !== -1 && !p1SkipRevealFx;
     if (stage === 3) {
       if (isPractice(r) && reveal) restartClass(el.p1Practice, 'stamp');
       if (reveal) fireBurst();
+      /* 정답 공개 효과음: 앞으로 넘어와 처음 열릴 때 1회 (뒤로가기·홈/오프닝 전환 제외) */
+      if (reveal && !fromBack) playAnswerFanfare();
     } else {
       el.p1Practice.classList.remove('stamp');
     }
@@ -1025,6 +1130,7 @@
     } else if (state.p1.idx > 0) {
       state.p1.idx--;
       state.p1.stage = 3;
+      p1RevealFromBack = true;  /* 뒤로가기로 이전 문제 정답 화면에 들어오면 효과음 생략 */
     }
     renderP1();
   }
@@ -1211,7 +1317,11 @@
     var reveal = state.p2.answer && !prevAnswer && prevIdx !== -1 && !p2SkipRevealFx;
     if (state.p2.answer) {
       if (isPractice(r) && reveal) restartClass(el.p2Practice, 'stamp');
-      if (reveal) fireBurst();
+      if (reveal) {
+        fireBurst();
+        /* 정답 공개 효과음: 앞으로 넘어와 처음 열릴 때 1회 (노래가 재생 중이면 살짝 겹쳐 들림) */
+        playAnswerFanfare();
+      }
     } else {
       el.p2Practice.classList.remove('stamp');
     }
