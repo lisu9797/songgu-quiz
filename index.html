@@ -5,10 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>송구영신의 밤 · 찬양 퀴즈</title>
 <meta name="description" content="거제교회 송구영신의 밤 진행용 퀴즈 — 1부 초성 찬양 퀴즈 17곡(연습 2 · 본게임 15), 2부 성경 인물 음악 퀴즈 17곡(연습 2 · 본게임 15)">
-<link rel="stylesheet" href="styles.css?v=11">
+<link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
 <div class="bg-glow" aria-hidden="true"></div>
+<canvas id="fx-bg" class="fx-bg" aria-hidden="true"></canvas>
 
 <!-- ================= HOME ================= -->
 <section id="view-home" class="view is-active" aria-label="홈">
@@ -101,6 +102,7 @@
   <div class="p2-playerbar">
     <div class="player" aria-label="오디오 플레이어">
       <button type="button" class="play-btn" id="p2-play" aria-label="재생/일시정지">▶</button>
+      <div class="eq" id="p2-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       <span class="time" id="p2-cur">0:00</span>
       <div class="progress-wrap" id="p2-progress" role="slider" aria-label="재생 위치" tabindex="0">
         <div class="progress-track">
@@ -177,7 +179,20 @@
   </div>
 </div>
 
-<script src="data.js?v=11"></script>
-<script src="app.js?v=11"></script>
+<!-- ================= MOTION FX (confetti / glow) ================= -->
+<canvas id="fx-fx" class="fx-fx" aria-hidden="true"></canvas>
+
+<!-- ================= PART INTRO SLATE ================= -->
+<div id="intro" class="intro" aria-hidden="true" hidden>
+  <div class="intro-inner">
+    <p class="intro-eyebrow">거제교회 · 송구영신의 밤</p>
+    <h2 class="intro-title" id="intro-title"><span class="ip-part" id="intro-part">PART 1 ·</span> <span class="ip-name" id="intro-name">초성 찬양 퀴즈</span></h2>
+    <div class="intro-line" aria-hidden="true"><i></i></div>
+  </div>
+  <div class="intro-sweep" aria-hidden="true"></div>
+</div>
+
+<script src="data.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

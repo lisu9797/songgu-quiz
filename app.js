@@ -19,6 +19,7 @@
     p1Practice: $('p1-practice'), p1PracticeSub: $('p1-practice-sub'),
     p1Artist: $('p1-artist'), p1Title: $('p1-title'), p1Kind: $('p1-kind'),
     p1Dots: $('p1-dots'), p1Prev: $('p1-prev'), p1Next: $('p1-next'),
+    p1Main: document.querySelector('.p1-main'),
     // part2
     p2Counter: $('p2-counter'), p2Prompt: document.querySelector('.p2-prompt'),
     p2Play: $('p2-play'), p2Restart: $('p2-restart'), p2Progress: $('p2-progress'),
@@ -27,8 +28,11 @@
     p2Lyrics: $('p2-lyrics'), p2LyricsBody: $('p2-lyrics-body'),
     p2Answer: $('p2-answer'), p2Person: $('p2-person'), p2Song: $('p2-song'),
     p2Practice: $('p2-practice'), p2PracticeSub: $('p2-practice-sub'),
-    p2Card: document.querySelector('.p2-card'),
-    p2Dots: $('p2-dots'), p2Prev: $('p2-prev'), p2Next: $('p2-next')
+    p2Card: document.querySelector('.p2-card'), p2Eq: $('p2-eq'),
+    p2Dots: $('p2-dots'), p2Prev: $('p2-prev'), p2Next: $('p2-next'),
+    // motion fx
+    fxBg: $('fx-bg'), fxFx: $('fx-fx'),
+    intro: $('intro'), introPart: $('intro-part'), introName: $('intro-name')
   };
 
   var state = {
@@ -43,6 +47,13 @@
 
   var P2_PROMPT_DEFAULT = '노래를 듣고, <b>누구에 관한 노래</b>인지 맞혀보세요';
   var P2_NEXT_LABELS = ['재생 시작 →', '가사 표시 →', '정답 공개 →', '다음 문제 →'];
+
+  /* 모션 전환 추적용 */
+  var lastP1 = { idx: -1, stage: -1 };
+  var lastP2 = { idx: -1, answer: false };
+  var p1SkipRevealFx = false;
+  var p2SkipRevealFx = false;
+  var p2LyricsIdx = -2;
 
   /* ---------- helpers ---------- */
   function pad2(n) { return n < 10 ? '0' + n : '' + n; }
@@ -77,6 +88,281 @@
     return m + ':' + pad2(s);
   }
 
+  function restartClass(node, cls) {
+    if (!node) return;
+    node.classList.remove(cls);
+    void node.offsetWidth;
+    node.classList.add(cls);
+  }
+
+  /* ================= MOTION FX ================= */
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  function rand(a, b) { return a + Math.random() * (b - a); }
+
+  function makeGlowSprite(rgb) {
+    var c = document.createElement('canvas');
+    c.width = c.height = 64;
+    var g = c.getContext('2d');
+    var grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, 'rgba(' + rgb + ',1)');
+    grad.addColorStop(0.35, 'rgba(' + rgb + ',0.55)');
+    grad.addColorStop(1, 'rgba(' + rgb + ',0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    return c;
+  }
+
+  /* ---------- 은은한 배경 빛 입자 (bokeh) ---------- */
+  var bgCanvas = el.fxBg;
+  var bgCtx = bgCanvas && bgCanvas.getContext ? bgCanvas.getContext('2d') : null;
+  var bgParticles = [];
+  var bgW = 0, bgH = 0, bgRaf = 0, bgLast = 0, bgSprites = null;
+
+  function initBgParticles() {
+    if (!bgCtx) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    bgW = window.innerWidth;
+    bgH = window.innerHeight;
+    bgCanvas.width = Math.round(bgW * dpr);
+    bgCanvas.height = Math.round(bgH * dpr);
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!bgSprites) {
+      bgSprites = [makeGlowSprite('246,216,140'), makeGlowSprite('232,185,85'), makeGlowSprite('255,246,221')];
+    }
+    var want = bgW < 820 ? 14 : 26;
+    while (bgParticles.length > want) bgParticles.pop();
+    while (bgParticles.length < want) {
+      bgParticles.push({
+        x: Math.random() * bgW,
+        y: Math.random() * bgH,
+        r: 10 + Math.random() * 26,
+        vx: (Math.random() - 0.5) * 0.14,
+        vy: -0.05 - Math.random() * 0.16,
+        a: 0.045 + Math.random() * 0.11,
+        ph: Math.random() * Math.PI * 2,
+        sp: 0.4 + Math.random() * 0.8,
+        s: (Math.random() * 3) | 0
+      });
+    }
+  }
+
+  function drawBg(ts) {
+    if (!bgCtx) return;
+    bgCtx.clearRect(0, 0, bgW, bgH);
+    bgCtx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < bgParticles.length; i++) {
+      var p = bgParticles[i];
+      var tw = 0.72 + 0.28 * Math.sin(ts * 0.001 * p.sp + p.ph);
+      bgCtx.globalAlpha = p.a * tw;
+      bgCtx.drawImage(bgSprites[p.s], p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+    }
+    bgCtx.globalAlpha = 1;
+    bgCtx.globalCompositeOperation = 'source-over';
+  }
+
+  function bgFrame(ts) {
+    bgRaf = requestAnimationFrame(bgFrame);
+    if (bgLast && ts - bgLast < 32) return; /* ~30fps */
+    var dt = bgLast ? Math.min(80, ts - bgLast) / 16.67 : 1;
+    bgLast = ts;
+    for (var i = 0; i < bgParticles.length; i++) {
+      var p = bgParticles[i];
+      p.x += (p.vx + Math.sin(ts * 0.0004 + p.ph) * 0.08) * dt;
+      p.y += p.vy * dt;
+      if (p.y < -p.r) { p.y = bgH + p.r; p.x = Math.random() * bgW; }
+      if (p.x < -p.r) p.x = bgW + p.r;
+      if (p.x > bgW + p.r) p.x = -p.r;
+    }
+    drawBg(ts);
+  }
+
+  function startBg() {
+    if (!bgCtx) return;
+    initBgParticles();
+    if (reduceMotion) { drawBg(0); return; }
+    if (!bgRaf) { bgLast = 0; bgRaf = requestAnimationFrame(bgFrame); }
+  }
+  function stopBg() {
+    if (bgRaf) { cancelAnimationFrame(bgRaf); bgRaf = 0; }
+  }
+
+  /* ---------- 정답 공개 컨페티 + 방사형 빛줄기 / 글로우 펄스 ---------- */
+  var fxCanvas = el.fxFx;
+  var fxCtx = fxCanvas && fxCanvas.getContext ? fxCanvas.getContext('2d') : null;
+  var fxW = 0, fxH = 0;
+  var fxPieces = [];
+  var fxRaf = 0, fxLast = 0, fxBurstAt = 0, fxRunning = false;
+  var FX_COLORS = ['#f6d88c', '#e8b955', '#fff6dd', '#ffffff', '#c8942e', '#ffe9ae', '#7fe3c4'];
+  var FX_MAX = 150;
+
+  function resizeFx() {
+    if (!fxCtx) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    fxW = window.innerWidth;
+    fxH = window.innerHeight;
+    fxCanvas.width = Math.round(fxW * dpr);
+    fxCanvas.height = Math.round(fxH * dpr);
+    fxCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function fireBurst() {
+    if (!fxCtx || reduceMotion) return;
+    var now = (window.performance && performance.now) ? performance.now() : Date.now();
+    if (fxRunning && now - fxBurstAt < 300) return; /* 연속 클릭 시 중복 폭발 방지 */
+    if (fxW !== window.innerWidth || fxH !== window.innerHeight || !fxCanvas.width) resizeFx();
+    fxBurstAt = now;
+    fxPieces.length = 0;
+    var cx = fxW / 2;
+    var cy = fxH * 0.44;
+    var count = fxW < 820 ? 70 : 130;
+    var speedBase = Math.max(fxW, fxH) / 720;
+    for (var i = 0; i < count && fxPieces.length < FX_MAX; i++) {
+      var ang = rand(-Math.PI * 0.92, -Math.PI * 0.08);
+      if (Math.random() < 0.28) ang = rand(0, Math.PI * 2);
+      var sp = rand(5, 15) * speedBase;
+      fxPieces.push({
+        x: cx + rand(-30, 30), y: cy + rand(-20, 20),
+        vx: Math.cos(ang) * sp * rand(0.55, 1.15),
+        vy: Math.sin(ang) * sp - rand(1, 4) * speedBase,
+        w: rand(5, 11) * speedBase, h: rand(8, 16) * speedBase,
+        rot: rand(0, Math.PI * 2), vr: rand(-0.28, 0.28),
+        color: FX_COLORS[(Math.random() * FX_COLORS.length) | 0],
+        life: rand(1300, 2400), age: 0,
+        shape: Math.random() < 0.25 ? 1 : 0
+      });
+    }
+    fxRunning = true;
+    if (!fxRaf) {
+      fxLast = now;
+      fxRaf = requestAnimationFrame(fxFrame);
+    }
+  }
+
+  function fxFrame(now) {
+    var dt = Math.min(50, Math.max(0, now - fxLast)) / 16.67;
+    fxLast = now;
+    var elapsed = Math.max(0, now - fxBurstAt);
+    fxCtx.clearRect(0, 0, fxW, fxH);
+
+    /* 방사형 글로우 펄스 + 빛줄기 (약 1.4초) */
+    if (elapsed < 1400) {
+      var e = Math.min(1, Math.max(0, elapsed / 1400));
+      var ea = Math.pow(1 - e, 2);
+      var cx = fxW / 2, cy = fxH * 0.44;
+      var rr = Math.max(fxW, fxH) * (0.18 + 0.7 * Math.pow(e, 0.5));
+      var grad = fxCtx.createRadialGradient(cx, cy, 0, cx, cy, rr);
+      grad.addColorStop(0, 'rgba(255,244,210,' + (0.5 * ea) + ')');
+      grad.addColorStop(0.35, 'rgba(246,216,140,' + (0.26 * ea) + ')');
+      grad.addColorStop(1, 'rgba(246,216,140,0)');
+      fxCtx.fillStyle = grad;
+      fxCtx.fillRect(0, 0, fxW, fxH);
+
+      fxCtx.save();
+      fxCtx.translate(cx, cy);
+      fxCtx.rotate(elapsed * 0.00025);
+      fxCtx.globalCompositeOperation = 'lighter';
+      var rays = 14;
+      var len = Math.max(fxW, fxH) * 0.72;
+      for (var k = 0; k < rays; k++) {
+        var a0 = (k / rays) * Math.PI * 2;
+        var a1 = a0 + (Math.PI * 2 / rays) * 0.32;
+        fxCtx.beginPath();
+        fxCtx.moveTo(0, 0);
+        fxCtx.arc(0, 0, len * (0.55 + 0.45 * ea), a0, a1);
+        fxCtx.closePath();
+        fxCtx.fillStyle = 'rgba(246,216,140,' + (0.12 * ea) + ')';
+        fxCtx.fill();
+      }
+      fxCtx.restore();
+    }
+
+    /* 종이 가루 */
+    var alive = 0;
+    for (var i = 0; i < fxPieces.length; i++) {
+      var p = fxPieces[i];
+      p.age += dt * 16.67;
+      if (p.age >= p.life) continue;
+      alive++;
+      p.vy += 0.22 * dt;
+      p.vx *= Math.pow(0.992, dt);
+      p.vy *= Math.pow(0.994, dt);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.rot += p.vr * dt;
+      var rem = p.life - p.age;
+      var alpha = rem < 420 ? rem / 420 : 1;
+      fxCtx.save();
+      fxCtx.translate(p.x, p.y);
+      fxCtx.rotate(p.rot);
+      fxCtx.globalAlpha = Math.max(0, alpha);
+      fxCtx.fillStyle = p.color;
+      if (p.shape === 1) {
+        fxCtx.beginPath();
+        fxCtx.arc(0, 0, p.w * 0.45, 0, Math.PI * 2);
+        fxCtx.fill();
+      } else {
+        fxCtx.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(p.rot * 1.7)));
+        fxCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      }
+      fxCtx.restore();
+    }
+
+    if (alive > 0 || elapsed < 1400) {
+      fxRaf = requestAnimationFrame(fxFrame);
+    } else {
+      fxCtx.clearRect(0, 0, fxW, fxH);
+      fxRunning = false;
+      fxRaf = 0;
+      fxPieces.length = 0;
+    }
+  }
+
+  /* ---------- 1·2부 오프닝 타이틀 인트로 ---------- */
+  var introEl = el.intro;
+  var introActive = false;
+  var introTimer = 0, introHideTimer = 0;
+  var INTRO_TEXT = {
+    p1: { part: 'PART 1 ·', name: '초성 찬양 퀴즈' },
+    p2: { part: 'PART 2 ·', name: '성경 인물 음악 퀴즈' }
+  };
+  function showIntro(part) {
+    if (!introEl) return;
+    var t = INTRO_TEXT[part];
+    if (!t) return;
+    clearTimeout(introTimer);
+    clearTimeout(introHideTimer);
+    el.introPart.textContent = t.part;
+    el.introName.textContent = t.name;
+    introEl.classList.remove('is-out');
+    introEl.hidden = false;
+    void introEl.offsetWidth;
+    introActive = true;
+    introTimer = setTimeout(dismissIntro, reduceMotion ? 1000 : 1400);
+  }
+  function dismissIntro() {
+    if (!introActive) return;
+    introActive = false;
+    clearTimeout(introTimer);
+    clearTimeout(introHideTimer);
+    if (reduceMotion || !introEl) {
+      if (introEl) { introEl.hidden = true; introEl.classList.remove('is-out'); }
+      return;
+    }
+    introEl.classList.add('is-out');
+    introHideTimer = setTimeout(function () {
+      introEl.hidden = true;
+      introEl.classList.remove('is-out');
+    }, 380);
+  }
+  if (introEl) {
+    introEl.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      dismissIntro();
+    });
+  }
+
   /* 가사는 data.js에서 정리된 일반 텍스트를 그대로 화면에 표시한다.
      (추정 표현 점선·배지·안내 문구 없음) */
   function formatLyrics(text) {
@@ -97,10 +383,13 @@
 
   function go(name) {
     if (name === 'p1') {
-      showView('p1'); renderP1(); syncHash();
+      p1SkipRevealFx = true;
+      showView('p1'); renderP1(); syncHash(); showIntro('p1');
     } else if (name === 'p2') {
-      showView('p2'); loadAudioForCurrent(); renderP2(); syncHash();
+      p2SkipRevealFx = true;
+      showView('p2'); loadAudioForCurrent(); renderP2(); syncHash(); showIntro('p2');
     } else {
+      dismissIntro();
       showView('home'); syncHash();
     }
   }
@@ -143,14 +432,40 @@
     el.p1Dots.appendChild(frag);
   }
 
+  /* 각 글자를 스태거 팝용 span으로 감싼다. prevChars와 비교해 새로 열린 글자는 hint 강조 */
+  function charSpan(ch, gi, prevChars) {
+    var cls = 'ch' + (prevChars && prevChars[gi] && prevChars[gi] !== ch ? ' hint' : '');
+    return '<span class="' + cls + '" style="--i:' + Math.min(gi, 28) + '">' + esc(ch) + '</span>';
+  }
+
   /* 1단계(띄어쓰기 없음)는 균일한 글자 간격, 2·3단계는 어절마다 .word 로 묶어
      어절 안은 촘촘하게(letter-spacing 0.1em), 어절 사이는 넓게(column-gap 1.15em) 보여 준다. */
-  function renderP1Line(line, stage) {
-    if (stage === 0) return '<div class="line plain">' + esc(line) + '</div>';
-    var words = String(line).trim().split(/\s+/);
-    return '<div class="line spaced">' + words.map(function (w) {
-      return '<span class="word">' + esc(w) + '</span>';
-    }).join('') + '</div>';
+  function renderP1Line(line, stage, prevLine) {
+    var str = String(line);
+    var prevChars = (stage >= 2 && prevLine)
+      ? Array.from(String(prevLine).replace(/\s+/g, '')) : null;
+    if (stage === 0) {
+      var chars = Array.from(str);
+      var html0 = '';
+      for (var i = 0; i < chars.length; i++) {
+        if (chars[i] === ' ') { html0 += ' '; continue; }
+        html0 += charSpan(chars[i], i, null);
+      }
+      return '<div class="line plain">' + html0 + '</div>';
+    }
+    var words = str.trim().split(/\s+/);
+    var gi = 0;
+    var parts = [];
+    for (var w = 0; w < words.length; w++) {
+      var wc = Array.from(words[w]);
+      var inner = '';
+      for (var c = 0; c < wc.length; c++) {
+        inner += charSpan(wc[c], gi, prevChars);
+        gi++;
+      }
+      parts.push('<span class="word">' + inner + '</span>');
+    }
+    return '<div class="line spaced">' + parts.join('') + '</div>';
   }
 
   function renderP1() {
@@ -158,6 +473,8 @@
     var stage = state.p1.stage;
     var r = P1[idx];
     if (!r) return;
+    var prevIdx = lastP1.idx;
+    var prevStage = lastP1.stage;
     el.p1Counter.textContent = counterText(P1, idx, 'round');
     el.p1Counter.classList.toggle('is-practice', isPractice(r));
 
@@ -171,8 +488,9 @@
     if (stage < 3) {
       el.p1Answer.hidden = true;
       el.p1Lines.hidden = false;
+      var prevLine = stage === 2 ? r.stages[1] : null;
       el.p1Lines.innerHTML = r.stages[stage].map(function (line) {
-        return renderP1Line(line, stage);
+        return renderP1Line(line, stage, prevLine);
       }).join('');
     } else {
       el.p1Lines.hidden = true;
@@ -193,6 +511,19 @@
     for (var d = 0; d < dots.length; d++) {
       dots[d].className = (isPractice(P1[d]) ? 'practice ' : '') + (d === idx ? 'current' : (d < idx ? 'done' : ''));
     }
+
+    // 모션: 라운드 전환 슬라이드 / 정답 공개 컨페티 + 연습문제 스탬프
+    if (prevIdx !== -1 && idx !== prevIdx) restartClass(el.p1Main, 'round-in');
+    var reveal = stage === 3 && prevStage !== 3 && prevIdx !== -1 && !p1SkipRevealFx;
+    if (stage === 3) {
+      if (isPractice(r) && reveal) restartClass(el.p1Practice, 'stamp');
+      if (reveal) fireBurst();
+    } else {
+      el.p1Practice.classList.remove('stamp');
+    }
+    p1SkipRevealFx = false;
+    lastP1.idx = idx;
+    lastP1.stage = stage;
 
     el.p1Prev.disabled = (idx === 0 && stage === 0);
     el.p1Next.disabled = (idx === P1.length - 1 && stage === 3);
@@ -261,6 +592,7 @@
   function updatePlayUI(playing) {
     el.p2Play.textContent = playing ? '⏸' : '▶';
     el.p2Play.setAttribute('aria-label', playing ? '일시정지' : '재생');
+    if (el.p2Eq) el.p2Eq.classList.toggle('is-playing', !!playing);
   }
 
   function updateProgress(cur, dur) {
@@ -354,6 +686,8 @@
     var idx = state.p2.idx;
     var r = P2[idx];
     if (!r) return;
+    var prevIdx = lastP2.idx;
+    var prevAnswer = lastP2.answer;
     el.p2Counter.textContent = counterText(P2, idx, 'q');
     el.p2Counter.classList.toggle('is-practice', isPractice(r));
     el.p2Prompt.innerHTML = P2_PROMPT_DEFAULT;
@@ -362,15 +696,18 @@
       el.p2Card.classList.toggle('has-answer', !!state.p2.answer);
     }
 
-    // lyrics
+    // lyrics — 곡이 바뀔 때만 다시 그려서 가사 공개·정답 공개 시 줄별 페이드인이 자연스럽게 재생되게 한다
     el.p2Lyrics.hidden = !state.p2.lyrics;
     el.p2LyricsBtn.textContent = state.p2.lyrics ? '가사 힌트 숨기기' : '가사 힌트 보기';
-    if (r.hasDoc && r.lyrics && r.lyrics.length) {
-      el.p2LyricsBody.innerHTML = r.lyrics.map(function (line) {
-        return '<p>' + formatLyrics(line) + '</p>';
-      }).join('');
-    } else {
-      el.p2LyricsBody.innerHTML = '<p class="lyrics-empty">이 곡은 원본 가사 문서가 없어 가사 힌트를 제공하지 않습니다. 음원으로 함께 들어 주세요.</p>';
+    if (p2LyricsIdx !== idx) {
+      if (r.hasDoc && r.lyrics && r.lyrics.length) {
+        el.p2LyricsBody.innerHTML = r.lyrics.map(function (line) {
+          return '<p>' + formatLyrics(line) + '</p>';
+        }).join('');
+      } else {
+        el.p2LyricsBody.innerHTML = '<p class="lyrics-empty">이 곡은 원본 가사 문서가 없어 가사 힌트를 제공하지 않습니다. 음원으로 함께 들어 주세요.</p>';
+      }
+      p2LyricsIdx = idx;
     }
 
     // answer
@@ -388,6 +725,19 @@
         dots[d].className = (isPractice(P2[d]) ? 'practice ' : '') + (d === idx ? 'current' : (d < idx ? 'done' : ''));
       }
     }
+
+    // 모션: 곡 전환 슬라이드 / 정답 공개 컨페티 + 연습문제 스탬프
+    if (prevIdx !== -1 && idx !== prevIdx) restartClass(el.p2Card, 'round-in');
+    var reveal = state.p2.answer && !prevAnswer && prevIdx !== -1 && !p2SkipRevealFx;
+    if (state.p2.answer) {
+      if (isPractice(r) && reveal) restartClass(el.p2Practice, 'stamp');
+      if (reveal) fireBurst();
+    } else {
+      el.p2Practice.classList.remove('stamp');
+    }
+    p2SkipRevealFx = false;
+    lastP2.idx = idx;
+    lastP2.answer = !!state.p2.answer;
 
     var step = state.p2.step;
     var isLastSong = idx === P2.length - 1;
@@ -649,6 +999,13 @@
       return;
     }
 
+    // 인트로 표시 중에는 아무 키나 즉시 스킵 (진행 단계는 건드리지 않음)
+    if (introActive) {
+      e.preventDefault();
+      dismissIntro();
+      return;
+    }
+
     if (!el.drawer.hidden || !el.help.hidden) {
       if (key === 'Escape') { e.preventDefault(); closeOverlays(); }
       return;
@@ -690,5 +1047,15 @@
   /* ================= init ================= */
   buildP1Dots();
   buildP2Dots();
+  startBg();
+  resizeFx();
+  window.addEventListener('resize', function () {
+    initBgParticles();
+    if (reduceMotion) drawBg(0);
+    if (!fxRunning) resizeFx();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stopBg(); else startBg();
+  });
   applyHash();
 })();
