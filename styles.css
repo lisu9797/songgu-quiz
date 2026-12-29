@@ -1002,6 +1002,8 @@ kbd {
   user-select: none;
   -webkit-user-drag: none;
   pointer-events: none;
+  /* 겨울 저녁 톤 — 사진의 건물·십자가·간판 형태는 그대로 두고 빛과 채도만 낮춘다 */
+  filter: brightness(0.6) contrast(1.12) saturate(0.52) hue-rotate(-10deg);
 }
 .op-photo-2 img { object-position: 50% 46%; }
 
@@ -1028,19 +1030,41 @@ kbd {
   100% { transform: scale(1.12) translate3d(-1.2%, -0.6%, 0); }
 }
 
-/* 가독성을 위한 딥네이비·웜골드 비네팅 (하늘과 십자가·간판은 살리고) */
+/* 겨울 밤 비네팅 — 차가운 남색·인디고 상단 그라데이션 + 은은한 호박빛 연말 조명 글로우 */
 .op-vignette {
   position: absolute;
   inset: 0;
   z-index: 1;
   pointer-events: none;
   background:
-    radial-gradient(1100px 600px at 50% 46%, rgba(5, 13, 29, 0.2) 0%, rgba(5, 13, 29, 0.06) 48%, transparent 74%),
-    linear-gradient(180deg, rgba(5, 13, 29, 0.44) 0%, rgba(5, 13, 29, 0.07) 16%, rgba(5, 13, 29, 0) 40%, rgba(5, 13, 29, 0.34) 74%, rgba(5, 13, 29, 0.9) 100%),
-    radial-gradient(1200px 480px at 50% 104%, rgba(232, 185, 85, 0.24) 0%, transparent 72%),
-    radial-gradient(900px 520px at 0% 100%, rgba(232, 185, 85, 0.08), transparent 70%);
+    radial-gradient(1100px 600px at 50% 46%, rgba(6, 14, 36, 0.24) 0%, rgba(6, 14, 36, 0.08) 48%, transparent 74%),
+    linear-gradient(180deg, rgba(7, 16, 40, 0.62) 0%, rgba(10, 22, 54, 0.46) 18%, rgba(12, 26, 58, 0.26) 42%, rgba(9, 19, 42, 0.32) 68%, rgba(4, 9, 22, 0.9) 100%),
+    radial-gradient(1250px 540px at 50% 106%, rgba(255, 186, 92, 0.42) 0%, rgba(240, 160, 70, 0.16) 40%, transparent 72%),
+    radial-gradient(900px 520px at 0% 100%, rgba(255, 172, 74, 0.15), transparent 70%),
+    radial-gradient(760px 400px at 50% 52%, rgba(255, 198, 112, 0.11) 0%, transparent 72%);
+}
+/* 가장자리 서리 — 차가운 푸른빛이 스치는 얇은 막 */
+.op-frost {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(58% 46% at 0% 0%, rgba(206, 228, 255, 0.12), transparent 72%),
+    radial-gradient(52% 42% at 100% 0%, rgba(206, 228, 255, 0.09), transparent 74%),
+    radial-gradient(66% 50% at 100% 100%, rgba(196, 222, 255, 0.07), transparent 72%),
+    radial-gradient(54% 44% at 0% 100%, rgba(196, 222, 255, 0.05), transparent 74%);
 }
 .op-bokeh {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+.op-snow {
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -1083,7 +1107,7 @@ kbd {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 3px 18px rgba(5, 13, 29, 0.85)) drop-shadow(0 1px 3px rgba(5, 13, 29, 0.85));
+  filter: drop-shadow(0 4px 24px rgba(4, 10, 26, 0.92)) drop-shadow(0 2px 5px rgba(4, 10, 26, 0.9)) drop-shadow(0 0 42px rgba(255, 190, 96, 0.16));
   word-break: keep-all;
   text-wrap: balance;
 }
@@ -1198,6 +1222,34 @@ kbd {
 }
 .op-hint b { color: var(--gold-2); font-weight: 700; }
 .op-hint b:last-of-type { letter-spacing: 0.02em; }
+/* 자동재생이 막혔을 때만 하단 중앙에 아주 작게 떠오는 한 줄 힌트 (버튼·컨트롤 아님) */
+.op-audio-hint {
+  position: absolute;
+  left: 50%;
+  bottom: max(1.15rem, env(safe-area-inset-bottom));
+  z-index: 4;
+  margin: 0;
+  padding: 0.34em 0.95em;
+  border-radius: 999px;
+  background: rgba(5, 13, 29, 0.26);
+  font-size: clamp(0.68rem, 0.86vw, 0.84rem);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  color: rgba(255, 246, 221, 0.76);
+  text-shadow: 0 1px 8px rgba(5, 13, 29, 0.95);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-50%) translateY(4px);
+  transition: opacity 0.4s ease, transform 0.4s ease;
+  will-change: opacity;
+}
+.op-audio-hint.is-shown {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+.op-audio-hint[hidden] { display: none; }
 
 /* ---------- OVERLAYS ---------- */
 .overlay {
@@ -1358,6 +1410,7 @@ kbd {
   .op-bar { flex-wrap: wrap; justify-content: center; row-gap: 0.5rem; border-radius: 22px; padding: 0.5rem 0.65rem; }
   .op-vol { display: none; }
   .op-hint { display: none; }
+  .op-audio-hint { bottom: max(1.4rem, env(safe-area-inset-bottom)); font-size: clamp(0.68rem, 3vw, 0.8rem); }
   .op-divider { display: none; }
   .op-btn { font-size: 0.92rem; padding: 0.62em 1.05em; }
   .p1-lines .line { font-size: clamp(0.95rem, 4.6vw, 2.4rem); }
