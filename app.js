@@ -196,7 +196,7 @@
   var opAudio = new Audio();
   opAudio.preload = 'auto';
   opAudio.loop = true;
-  opAudio.src = 'audio/intro-praise.mp3?v=15';
+  opAudio.src = 'audio/intro-praise.mp3?v=16';
   if (openingEl) openingEl.__audio = opAudio;
   var openingOpen = false;
   var openingLeaving = false;
