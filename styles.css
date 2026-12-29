@@ -971,6 +971,234 @@ kbd {
   to { transform: translateX(65%); }
 }
 
+/* ---------- OPENING SCREEN (거제교회 송구영신 인트로) ---------- */
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: #050d1d;
+  color: var(--cream);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+  will-change: opacity;
+}
+.opening.is-live { opacity: 1; }
+.opening.is-leaving { opacity: 0; pointer-events: none; }
+
+/* 두 장의 거제교회 실제 사진 — 8~9초 주기 크로스페이드 + 켄번즈 */
+.op-stage { position: absolute; inset: 0; z-index: 0; overflow: hidden; background: #071226; }
+.op-photo { position: absolute; inset: -3%; opacity: 0; will-change: opacity, transform; }
+.op-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0%;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
+.op-photo-2 img { object-position: 50% 46%; }
+
+.opening.is-live .op-photo-1 { animation: opFadeA 18s ease-in-out infinite, opKbA 18s ease-in-out infinite; }
+.opening.is-live .op-photo-2 { animation: opFadeB 18s ease-in-out infinite, opKbB 18s ease-in-out infinite; }
+@keyframes opFadeA {
+  0%, 44% { opacity: 1; }
+  50%, 94% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes opFadeB {
+  0%, 44% { opacity: 0; }
+  50%, 94% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes opKbA {
+  0% { transform: scale(1.06) translate3d(0.8%, 0.4%, 0); }
+  50% { transform: scale(1.14) translate3d(-1.4%, -1.2%, 0); }
+  100% { transform: scale(1.06) translate3d(0.8%, 0.4%, 0); }
+}
+@keyframes opKbB {
+  0% { transform: scale(1.12) translate3d(-1.2%, -0.6%, 0); }
+  50% { transform: scale(1.04) translate3d(1.2%, 0.8%, 0); }
+  100% { transform: scale(1.12) translate3d(-1.2%, -0.6%, 0); }
+}
+
+/* 가독성을 위한 딥네이비·웜골드 비네팅 (하늘과 십자가·간판은 살리고) */
+.op-vignette {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 600px at 50% 46%, rgba(5, 13, 29, 0.2) 0%, rgba(5, 13, 29, 0.06) 48%, transparent 74%),
+    linear-gradient(180deg, rgba(5, 13, 29, 0.44) 0%, rgba(5, 13, 29, 0.07) 16%, rgba(5, 13, 29, 0) 40%, rgba(5, 13, 29, 0.34) 74%, rgba(5, 13, 29, 0.9) 100%),
+    radial-gradient(1200px 480px at 50% 104%, rgba(232, 185, 85, 0.24) 0%, transparent 72%),
+    radial-gradient(900px 520px at 0% 100%, rgba(232, 185, 85, 0.08), transparent 70%);
+}
+.op-bokeh {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* 중앙 타이포그래피 */
+.op-content {
+  position: relative;
+  z-index: 3;
+  text-align: center;
+  max-width: min(1200px, 92vw);
+  padding: 0 4vw 7vh;
+}
+.opening.is-live .op-content { animation: opRise 1s cubic-bezier(0.22, 0.8, 0.24, 1) 0.12s backwards; }
+.op-year {
+  margin: 0 0 clamp(0.7rem, 2.1vh, 1.5rem);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.85em;
+  font-size: clamp(0.95rem, 1.5vw, 1.5rem);
+  font-weight: 800;
+  letter-spacing: 0.34em;
+  color: var(--gold-2);
+  text-shadow: 0 2px 18px rgba(5, 13, 29, 0.8), 0 1px 3px rgba(5, 13, 29, 0.8);
+}
+.op-year span { padding-left: 0.34em; }
+.op-year i { font-style: normal; letter-spacing: 0; color: var(--gold); opacity: 0.9; }
+.op-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 900;
+  font-size: clamp(2.2rem, 5.85vw, 5.85rem);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  background: linear-gradient(180deg, #ffffff 0%, #fff6dd 24%, var(--gold-2) 56%, var(--gold) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 3px 18px rgba(5, 13, 29, 0.85)) drop-shadow(0 1px 3px rgba(5, 13, 29, 0.85));
+  word-break: keep-all;
+  text-wrap: balance;
+}
+.op-rule {
+  width: min(420px, 46vw);
+  height: 2px;
+  margin: clamp(0.85rem, 2.3vh, 1.6rem) auto;
+  background: rgba(246, 216, 140, 0.22);
+  overflow: hidden;
+}
+.op-rule i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--gold-2) 45%, var(--gold) 55%, transparent);
+  transform-origin: center center;
+}
+.opening.is-live .op-rule i { animation: introLine 1s cubic-bezier(0.2, 0.8, 0.2, 1) 0.35s backwards; }
+.op-sub {
+  margin: 0;
+  font-size: clamp(0.98rem, 1.62vw, 1.68rem);
+  line-height: 1.5;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #fff8ea;
+  text-shadow: 0 2px 16px rgba(5, 13, 29, 0.9), 0 1px 3px rgba(5, 13, 29, 0.85);
+  word-break: keep-all;
+  text-wrap: balance;
+}
+@keyframes opRise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 하단 컨트롤 (빔프로젝터에서 조작 편하게) */
+.op-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(1rem, 4vh, 2.6rem);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0 0.9rem;
+  pointer-events: none;
+}
+.op-bar {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: clamp(0.4rem, 0.8vw, 0.75rem);
+  max-width: 100%;
+  padding: 0.45rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 216, 140, 0.3);
+  background: rgba(5, 13, 29, 0.62);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42);
+}
+.op-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.55em 1.15em;
+  border-radius: 999px;
+  border: 1px solid rgba(246, 216, 140, 0.42);
+  background: rgba(246, 216, 140, 0.1);
+  color: #fff6dd;
+  font-size: clamp(0.88rem, 1.15vw, 1.15rem);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease, filter 0.15s ease;
+}
+.op-btn:hover { background: rgba(246, 216, 140, 0.2); border-color: var(--gold-2); }
+.op-btn:active { transform: translateY(1px); }
+.op-play-ico { font-size: 0.82em; line-height: 1; }
+.op-play.is-playing { background: rgba(246, 216, 140, 0.22); border-color: var(--gold-2); }
+.op-start {
+  background: linear-gradient(180deg, var(--gold-2), var(--gold));
+  color: #1a1405;
+  border-color: transparent;
+  box-shadow: 0 6px 20px rgba(232, 185, 85, 0.32);
+}
+.op-start:hover { background: linear-gradient(180deg, #ffe9ae, #eec15e); border-color: transparent; filter: brightness(1.06); }
+.op-eq { height: clamp(16px, 1.3vw, 22px); width: clamp(24px, 2.3vw, 38px); margin: 0 0.15rem; }
+.op-icon-btn {
+  width: clamp(30px, 2.2vw, 38px);
+  height: clamp(30px, 2.2vw, 38px);
+  border-radius: 50%;
+  border: 1px solid rgba(246, 216, 140, 0.3);
+  background: rgba(246, 216, 140, 0.08);
+  color: #fff6dd;
+  display: grid;
+  place-items: center;
+  font-size: clamp(0.82rem, 1.05vw, 1.05rem);
+  padding: 0;
+  line-height: 1;
+}
+.op-icon-btn:hover { border-color: var(--gold-2); background: rgba(246, 216, 140, 0.18); }
+.op-vol { width: clamp(56px, 6vw, 110px); accent-color: var(--gold); cursor: pointer; }
+.op-divider { width: 1px; height: 1.6em; background: rgba(246, 216, 140, 0.26); }
+.op-hint {
+  margin: 0;
+  font-size: clamp(0.66rem, 0.82vw, 0.82rem);
+  letter-spacing: 0.08em;
+  color: rgba(247, 241, 227, 0.72);
+  text-shadow: 0 1px 10px rgba(5, 13, 29, 0.9);
+  text-align: center;
+}
+.op-hint b { color: var(--gold-2); font-weight: 700; }
+.op-hint b:last-of-type { letter-spacing: 0.02em; }
+
 /* ---------- OVERLAYS ---------- */
 .overlay {
   position: fixed;
@@ -1121,6 +1349,17 @@ kbd {
 @media (max-width: 820px) {
   .home-cards { grid-template-columns: 1fr; }
   .topbar-title { display: none; }
+  .op-photo img { object-position: 42% 26%; }
+  .op-photo-2 img { object-position: 50% 46%; }
+  .op-content { padding: 0 4vw 9vh; }
+  .op-title { font-size: clamp(1.85rem, 8.4vw, 3.4rem); }
+  .op-sub { font-size: clamp(0.9rem, 3.8vw, 1.2rem); }
+  .op-controls { bottom: max(0.9rem, env(safe-area-inset-bottom)); }
+  .op-bar { flex-wrap: wrap; justify-content: center; row-gap: 0.5rem; border-radius: 22px; padding: 0.5rem 0.65rem; }
+  .op-vol { display: none; }
+  .op-hint { display: none; }
+  .op-divider { display: none; }
+  .op-btn { font-size: 0.92rem; padding: 0.62em 1.05em; }
   .p1-lines .line { font-size: clamp(0.95rem, 4.6vw, 2.4rem); }
   .p1-lines .line.plain { letter-spacing: 0.03em; }
   .p1-lines .line.spaced { column-gap: 0.85em; letter-spacing: 0.06em; }
@@ -1138,4 +1377,6 @@ kbd {
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
+  .op-photo-1 { opacity: 1; transform: scale(1.04); }
+  .op-photo-2 { opacity: 0; }
 }

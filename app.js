@@ -32,7 +32,11 @@
     p2Dots: $('p2-dots'), p2Prev: $('p2-prev'), p2Next: $('p2-next'),
     // motion fx
     fxBg: $('fx-bg'), fxFx: $('fx-fx'),
-    intro: $('intro'), introPart: $('intro-part'), introName: $('intro-name')
+    intro: $('intro'), introPart: $('intro-part'), introName: $('intro-name'),
+    // opening screen (송구영신 인트로)
+    opening: $('view-opening'), opPlay: $('op-play'), opPlayIco: document.querySelector('#op-play .op-play-ico'),
+    opPlayLabel: $('op-play-label'), opEq: $('op-eq'), opMute: $('op-mute'), opVol: $('op-vol'),
+    opStart: $('op-start'), opBokeh: $('op-bokeh'), homeOpening: $('home-opening')
   };
 
   var state = {
@@ -186,6 +190,241 @@
   function stopBg() {
     if (bgRaf) { cancelAnimationFrame(bgRaf); bgRaf = 0; }
   }
+
+  /* ================= OPENING SCREEN (거제교회 송구영신 인트로) ================= */
+  var openingEl = el.opening;
+  var opAudio = new Audio();
+  opAudio.preload = 'auto';
+  opAudio.loop = true;
+  opAudio.src = 'audio/intro-praise.mp3?v=13';
+  if (openingEl) openingEl.__audio = opAudio;
+  var openingOpen = false;
+  var openingLeaving = false;
+  var openingTimer = 0;
+  var openingFadeTimer = 0;
+  var opFading = false;
+  var OP_FADE_MS = 800;
+
+  /* ---------- 오프닝 전용 골드 빛 입자 (bokeh) ---------- */
+  var opCanvas = el.opBokeh;
+  var opCtx = opCanvas && opCanvas.getContext ? opCanvas.getContext('2d') : null;
+  var opParticles = [];
+  var opW = 0, opH = 0, opRaf = 0, opLast = 0, opSprites = null;
+
+  function initOpBokeh() {
+    if (!opCtx) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 1.25);
+    opW = window.innerWidth;
+    opH = window.innerHeight;
+    opCanvas.width = Math.round(opW * dpr);
+    opCanvas.height = Math.round(opH * dpr);
+    opCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!opSprites) {
+      opSprites = [makeGlowSprite('246,216,140'), makeGlowSprite('232,185,85'), makeGlowSprite('255,246,221')];
+    }
+    var want = opW < 820 ? 12 : 22;
+    while (opParticles.length > want) opParticles.pop();
+    while (opParticles.length < want) {
+      opParticles.push({
+        x: Math.random() * opW,
+        y: Math.random() * opH,
+        r: 12 + Math.random() * 30,
+        vx: (Math.random() - 0.5) * 0.16,
+        vy: -0.06 - Math.random() * 0.18,
+        a: 0.07 + Math.random() * 0.14,
+        ph: Math.random() * Math.PI * 2,
+        sp: 0.4 + Math.random() * 0.8,
+        s: (Math.random() * 3) | 0
+      });
+    }
+  }
+
+  function drawOpBokeh(ts) {
+    if (!opCtx) return;
+    opCtx.clearRect(0, 0, opW, opH);
+    opCtx.globalCompositeOperation = 'lighter';
+    for (var i = 0; i < opParticles.length; i++) {
+      var p = opParticles[i];
+      var tw = 0.7 + 0.3 * Math.sin(ts * 0.001 * p.sp + p.ph);
+      opCtx.globalAlpha = p.a * tw;
+      opCtx.drawImage(opSprites[p.s], p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
+    }
+    opCtx.globalAlpha = 1;
+    opCtx.globalCompositeOperation = 'source-over';
+  }
+
+  function opBokehFrame(ts) {
+    opRaf = requestAnimationFrame(opBokehFrame);
+    if (opLast && ts - opLast < 32) return; /* ~30fps */
+    var dt = opLast ? Math.min(80, ts - opLast) / 16.67 : 1;
+    opLast = ts;
+    for (var i = 0; i < opParticles.length; i++) {
+      var p = opParticles[i];
+      p.x += (p.vx + Math.sin(ts * 0.0004 + p.ph) * 0.08) * dt;
+      p.y += p.vy * dt;
+      if (p.y < -p.r) { p.y = opH + p.r; p.x = Math.random() * opW; }
+      if (p.x < -p.r) p.x = opW + p.r;
+      if (p.x > opW + p.r) p.x = -p.r;
+    }
+    drawOpBokeh(ts);
+  }
+
+  function startOpBokeh() {
+    if (!opCtx) return;
+    initOpBokeh();
+    if (reduceMotion) { drawOpBokeh(0); return; }
+    if (!opRaf) { opLast = 0; opRaf = requestAnimationFrame(opBokehFrame); }
+  }
+  function stopOpBokeh() {
+    if (opRaf) { cancelAnimationFrame(opRaf); opRaf = 0; }
+  }
+
+  /* ---------- 오프닝 찬양 오디오 ---------- */
+  function opVolumeTarget() {
+    return el.opVol ? Number(el.opVol.value) : 0.9;
+  }
+  function updateOpPlayUI(playing) {
+    if (!el.opPlay) return;
+    el.opPlay.classList.toggle('is-playing', !!playing);
+    el.opPlay.setAttribute('aria-pressed', playing ? 'true' : 'false');
+    el.opPlay.setAttribute('aria-label', playing ? '찬양 일시정지' : '찬양 재생');
+    if (el.opPlayIco) el.opPlayIco.textContent = playing ? '❚❚' : '▶';
+    if (el.opPlayLabel) el.opPlayLabel.textContent = playing ? '일시정지' : '찬양 재생';
+    if (el.opEq) el.opEq.classList.toggle('is-playing', !!playing);
+  }
+  function updateOpMuteUI() {
+    if (!el.opMute) return;
+    var off = opAudio.muted || opAudio.volume === 0;
+    el.opMute.textContent = off ? '🔇' : '🔊';
+    el.opMute.setAttribute('aria-pressed', opAudio.muted ? 'true' : 'false');
+    el.opMute.setAttribute('aria-label', opAudio.muted ? '음소거 해제' : '음소거');
+  }
+  function tryPlayOpAudio() {
+    var p = opAudio.play();
+    /* 자동재생이 브라우저 정책으로 막히면 조용히 재생 대기 상태로 둔다 — 버튼 한 번 누르면 바로 재생 */
+    if (p && p.catch) p.catch(function () { updateOpPlayUI(false); });
+  }
+  function resetOpAudio() {
+    clearInterval(openingFadeTimer);
+    openingFadeTimer = 0;
+    opFading = false;
+    try { opAudio.pause(); opAudio.currentTime = 0; } catch (e) {}
+    opAudio.volume = opVolumeTarget();
+    opAudio.muted = false;
+    updateOpPlayUI(false);
+    updateOpMuteUI();
+  }
+  function fadeOutOpAudio(ms) {
+    clearInterval(openingFadeTimer);
+    openingFadeTimer = 0;
+    if (opAudio.paused) { updateOpPlayUI(false); return; }
+    var from = opAudio.muted ? 0 : opAudio.volume;
+    var targetVol = opVolumeTarget();
+    var wasMuted = opAudio.muted;
+    var startAt = (window.performance && performance.now) ? performance.now() : Date.now();
+    opFading = true;
+    openingFadeTimer = setInterval(function () {
+      var now = (window.performance && performance.now) ? performance.now() : Date.now();
+      var k = Math.min(1, (now - startAt) / ms);
+      opAudio.volume = Math.max(0, from * (1 - k));
+      if (k >= 1) {
+        clearInterval(openingFadeTimer);
+        openingFadeTimer = 0;
+        opAudio.pause();
+        try { opAudio.currentTime = 0; } catch (e) {}
+        opFading = false;
+        opAudio.volume = targetVol;   /* 다음 재생을 위해 볼륨 복원 (정지 상태) */
+        opAudio.muted = wasMuted;
+        updateOpPlayUI(false);
+        updateOpMuteUI();
+      }
+    }, 40);
+  }
+
+  opAudio.addEventListener('play', function () { updateOpPlayUI(true); });
+  opAudio.addEventListener('pause', function () { updateOpPlayUI(false); });
+  opAudio.addEventListener('ended', function () { updateOpPlayUI(false); });
+  opAudio.addEventListener('volumechange', function () {
+    if (!opFading && el.opVol && document.activeElement !== el.opVol && !opAudio.muted) {
+      el.opVol.value = opAudio.volume;
+    }
+    updateOpMuteUI();
+  });
+
+  if (el.opPlay) el.opPlay.addEventListener('click', function () {
+    if (openingLeaving || opFading) return;
+    if (opAudio.paused) {
+      opAudio.volume = opVolumeTarget();
+      tryPlayOpAudio();
+    } else {
+      opAudio.pause();
+    }
+  });
+  if (el.opMute) el.opMute.addEventListener('click', function () {
+    opAudio.muted = !opAudio.muted;
+    updateOpMuteUI();
+  });
+  if (el.opVol) el.opVol.addEventListener('input', function () {
+    opAudio.volume = Number(el.opVol.value);
+    if (opAudio.volume > 0 && opAudio.muted) {
+      opAudio.muted = false;
+      updateOpMuteUI();
+    }
+  });
+
+  /* ---------- 오프닝 열기 / 닫기 전환 ---------- */
+  function enterOpening(autoPlay) {
+    if (!openingEl) return;
+    clearTimeout(openingTimer);
+    openingTimer = 0;
+    openingLeaving = false;
+    openingOpen = true;
+    openingEl.hidden = false;
+    openingEl.classList.remove('is-leaving');
+    openingEl.classList.remove('is-live');
+    void openingEl.offsetWidth;
+    openingEl.classList.add('is-live');
+    startOpBokeh();
+    resetOpAudio();
+    if (autoPlay) tryPlayOpAudio();
+  }
+  function closeOpeningImmediately() {
+    openingOpen = false;
+    openingLeaving = false;
+    clearTimeout(openingTimer);
+    openingTimer = 0;
+    if (openingEl) {
+      openingEl.hidden = true;
+      openingEl.classList.remove('is-live', 'is-leaving');
+    }
+    stopOpBokeh();
+    resetOpAudio();
+  }
+  function leaveOpeningToHome() {
+    if (!openingOpen || openingLeaving) return;
+    openingLeaving = true;
+    clearTimeout(openingTimer);
+    if (openingEl) openingEl.classList.add('is-leaving');
+    fadeOutOpAudio(OP_FADE_MS);
+    showView('home');
+    syncHash();
+    openingTimer = setTimeout(function () {
+      openingTimer = 0;
+      openingLeaving = false;
+      openingOpen = false;
+      if (openingEl) {
+        openingEl.hidden = true;
+        openingEl.classList.remove('is-live', 'is-leaving');
+      }
+      stopOpBokeh();
+      updateOpPlayUI(false);
+    }, OP_FADE_MS + 60);
+  }
+  if (el.opStart) el.opStart.addEventListener('click', leaveOpeningToHome);
+  if (el.homeOpening) el.homeOpening.addEventListener('click', function () {
+    showView('home');
+    enterOpening(true);
+  });
 
   /* ---------- 정답 공개 컨페티 + 방사형 빛줄기 / 글로우 펄스 ---------- */
   var fxCanvas = el.fxFx;
@@ -999,6 +1238,31 @@
       return;
     }
 
+    // 송구영신 오프닝: Space / Enter / → / PageDown(포인터) 로 퀴즈 시작
+    if (openingOpen) {
+      var tgtOp = e.target;
+      if (openingLeaving) {
+        if (isNextKey(key) || key === 'Escape') e.preventDefault();
+        return;
+      }
+      if (tgtOp && tgtOp.id === 'op-vol' && (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown')) {
+        return; /* 볼륨 슬라이더는 자체 키 조작에 맡김 */
+      }
+      var onOpBtn = tgtOp && tgtOp.closest && tgtOp.closest('#view-opening button');
+      if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
+        if (onOpBtn) return; /* 포커스된 버튼은 자체 클릭으로 처리 */
+        e.preventDefault();
+        leaveOpeningToHome();
+        return;
+      }
+      if (key === 'ArrowRight' || key === 'ArrowDown' || key === 'PageDown' || key === 'Escape') {
+        e.preventDefault();
+        leaveOpeningToHome();
+        return;
+      }
+      return; /* 오프닝 중에는 다른 단축키가 뒤 화면을 건드리지 않게 */
+    }
+
     // 인트로 표시 중에는 아무 키나 즉시 스킵 (진행 단계는 건드리지 않음)
     if (introActive) {
       e.preventDefault();
@@ -1052,10 +1316,25 @@
   window.addEventListener('resize', function () {
     initBgParticles();
     if (reduceMotion) drawBg(0);
+    if (openingOpen && opCtx) {
+      initOpBokeh();
+      if (reduceMotion) drawOpBokeh(0);
+    }
     if (!fxRunning) resizeFx();
   });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) stopBg(); else startBg();
+    if (document.hidden) {
+      stopBg();
+      if (opRaf) stopOpBokeh();
+    } else {
+      startBg();
+      if (openingOpen && opCtx && !reduceMotion) startOpBokeh();
+    }
   });
-  applyHash();
+  var openerDeepLink = applyHash();
+  if (openerDeepLink) {
+    closeOpeningImmediately();
+  } else {
+    enterOpening(true);
+  }
 })();

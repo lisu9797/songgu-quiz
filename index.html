@@ -5,11 +5,40 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>송구영신의 밤 · 찬양 퀴즈</title>
 <meta name="description" content="거제교회 송구영신의 밤 진행용 퀴즈 — 1부 초성 찬양 퀴즈 17곡(연습 2 · 본게임 15), 2부 성경 인물 음악 퀴즈 17곡(연습 2 · 본게임 15)">
-<link rel="stylesheet" href="styles.css?v=12">
+<link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 <div class="bg-glow" aria-hidden="true"></div>
 <canvas id="fx-bg" class="fx-bg" aria-hidden="true"></canvas>
+
+<!-- ================= OPENING (송구영신 인트로) ================= -->
+<section id="view-opening" class="opening" aria-label="거제교회 송구영신의 밤 오프닝" hidden>
+  <div class="op-stage">
+    <div class="op-photo op-photo-1"><img src="assets/church-1.jpg?v=13" alt="돌담 너머로 올려다본 거제교회 건물과 십자가" decoding="async"></div>
+    <div class="op-photo op-photo-2"><img src="assets/church-2.jpg?v=13" alt="숲속에서 내려다본 거제교회 전경" decoding="async"></div>
+  </div>
+  <div class="op-vignette" aria-hidden="true"></div>
+  <canvas id="op-bokeh" class="op-bokeh" aria-hidden="true"></canvas>
+
+  <div class="op-content">
+    <p class="op-year"><span>2026</span><i aria-hidden="true">→</i><span>2027</span></p>
+    <h1 class="op-title">거제교회 송구영신의 밤</h1>
+    <div class="op-rule" aria-hidden="true"><i></i></div>
+    <p class="op-sub">지난 한 해 베푸신 은혜에 감사하며, 새해에도 주님과 함께</p>
+  </div>
+
+  <div class="op-controls" role="group" aria-label="오프닝 찬양 및 시작">
+    <div class="op-bar">
+      <button type="button" class="op-btn op-play" id="op-play" aria-label="찬양 재생" aria-pressed="false"><span class="op-play-ico" aria-hidden="true">▶</span><span class="op-play-label" id="op-play-label">찬양 재생</span></button>
+      <div class="eq op-eq" id="op-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+      <button type="button" class="op-icon-btn" id="op-mute" aria-label="음소거" aria-pressed="false">🔊</button>
+      <input type="range" id="op-vol" class="op-vol" min="0" max="1" step="0.01" value="0.9" aria-label="찬양 볼륨">
+      <span class="op-divider" aria-hidden="true"></span>
+      <button type="button" class="op-btn op-start" id="op-start">퀴즈 시작 →</button>
+    </div>
+    <p class="op-hint" aria-hidden="true">찬양 재생 후 <b>Space</b> · <b>Enter</b> · <b>→</b> · <b>PageDown</b> 으로 퀴즈 시작</p>
+  </div>
+</section>
 
 <!-- ================= HOME ================= -->
 <section id="view-home" class="view is-active" aria-label="홈">
@@ -39,6 +68,7 @@
     </div>
 
     <div class="home-foot">
+      <button type="button" class="ghost-btn" id="home-opening">오프닝 화면</button>
       <button type="button" class="ghost-btn" id="home-help">진행 안내</button>
       <button type="button" class="ghost-btn" id="home-fs">전체화면 <kbd>F</kbd></button>
       <span class="home-keys">키보드 <kbd>1</kbd> 1부 · <kbd>2</kbd> 2부 · <kbd>F</kbd> 전체화면</span>
@@ -192,7 +222,7 @@
   <div class="intro-sweep" aria-hidden="true"></div>
 </div>
 
-<script src="data.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="data.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

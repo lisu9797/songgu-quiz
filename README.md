@@ -3,7 +3,15 @@
 거제교회 송구영신의 밤 진행용 정적 웹 퀴즈 앱입니다. 빌드 과정 없이 GitHub Pages에서 바로 열립니다.
 
 - 배포 주소: https://lisu9797.github.io/songgu-quiz/
-- 구성: `index.html`, `styles.css`, `app.js`, `data.js`, `audio/01.mp3` ~ `audio/26.mp3`
+- 구성: `index.html`, `styles.css`, `app.js`, `data.js`, `audio/01.mp3` ~ `audio/26.mp3`, `audio/intro-praise.mp3`, `assets/church-1.jpg`, `assets/church-2.jpg`
+
+## 오프닝 화면 (거제교회 송구영신 인트로)
+
+- 앱을 열면 두 장의 거제교회 실제 사진(`assets/church-1.jpg` 돌담 전경 · `assets/church-2.jpg` 드론 항공)이 약 9초 주기로 켄번즈 줌·패닝하며 크로스페이드되는 전체 화면 오프닝이 나옵니다.
+- 중앙: `2026 → 2027` · **거제교회 송구영신의 밤** · `지난 한 해 베푸신 은혜에 감사하며, 새해에도 주님과 함께`
+- 하단: `찬양 재생`/`일시정지`(창작 찬양 `audio/intro-praise.mp3`, 이퀄라이저·음소거·볼륨)와 `퀴즈 시작 →`.
+- `퀴즈 시작 →` 버튼 또는 `Space`·`Enter`·`→`·`PageDown`을 누르면 찬양이 0.8초 페이드아웃되며 홈 화면으로 넘어갑니다. 홈 하단 `오프닝 화면` 버튼으로 언제든 다시 열 수 있습니다.
+- 자동재생이 브라우저 정책으로 막히면 `찬양 재생` 버튼 한 번으로 재생됩니다.
 
 ## 1부 · 초성 찬양 퀴즈 (27곡)
 
