@@ -196,7 +196,7 @@
   var opAudio = new Audio();
   opAudio.preload = 'auto';
   opAudio.loop = true;
-  opAudio.src = 'audio/intro-praise.mp3?v=14';
+  opAudio.src = 'audio/intro-praise.mp3?v=15';
   if (openingEl) openingEl.__audio = opAudio;
   var openingOpen = false;
   var openingLeaving = false;
@@ -300,8 +300,9 @@
     el.opMute.setAttribute('aria-label', opAudio.muted ? '음소거 해제' : '음소거');
   }
   function tryPlayOpAudio() {
+    opAudio.volume = opVolumeTarget();
     var p = opAudio.play();
-    /* 자동재생이 브라우저 정책으로 막히면 조용히 재생 대기 상태로 둔다 — 버튼 한 번 누르면 바로 재생 */
+    /* 자동재생이 브라우저 정책으로 거부되어도 콘솔 에러 없이 조용히 넘긴다 */
     if (p && p.catch) p.catch(function () { updateOpPlayUI(false); });
   }
   function resetOpAudio() {
@@ -421,9 +422,30 @@
     }, OP_FADE_MS + 60);
   }
   if (el.opStart) el.opStart.addEventListener('click', leaveOpeningToHome);
+
+  /* ---------- 오프닝 화면에서 아무 곳이나 클릭/터치하면 홈(퀴즈 안내)으로 ---------- */
+  var opPointerGuardUntil = 0;
+  function opNow() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+  function suppressTrailingClick() {
+    /* pointerup으로 전환되면 그 뒤에 따라오는 click(터치 합성 클릭 포함)이 아래 홈 카드에 떨어지지 않게 한 번만 막는다 */
+    var h = function (ev) { ev.preventDefault(); ev.stopPropagation(); document.removeEventListener('click', h, true); };
+    document.addEventListener('click', h, true);
+    setTimeout(function () { document.removeEventListener('click', h, true); }, 500);
+  }
+  function onOpeningPointer() {
+    if (!openingOpen || openingLeaving) return;
+    if (opNow() < opPointerGuardUntil) return; /* 홈의 '오프닝 화면' 버튼으로 진입 직후의 즉시 닫힘 방지 */
+    suppressTrailingClick();
+    leaveOpeningToHome();
+  }
+  if (openingEl) {
+    openingEl.addEventListener('pointerup', onOpeningPointer);
+    openingEl.addEventListener('click', onOpeningPointer);
+  }
   if (el.homeOpening) el.homeOpening.addEventListener('click', function () {
     showView('home');
     enterOpening(true);
+    opPointerGuardUntil = opNow() + 400;
   });
 
   /* ---------- 정답 공개 컨페티 + 방사형 빛줄기 / 글로우 펄스 ---------- */
@@ -1227,40 +1249,29 @@
   function isPrevKey(k) { return !!PREV_KEYS[k]; }
   function isBlackoutKey(k) { return k === 'b' || k === 'B' || k === '.'; }
 
+  /* 단독으로 눌린 보조키(Shift·Control·Alt·Meta 등)는 '아무 키'에서 제외 */
+  var OP_MODIFIER_KEYS = { Shift: 1, Control: 1, Alt: 1, Meta: 1, OS: 1, AltGraph: 1, CapsLock: 1, NumLock: 1, ScrollLock: 1, Fn: 1, FnLock: 1, Dead: 1, Process: 1, Unidentified: 1 };
+  function isOpModifierOnly(k) { return !!OP_MODIFIER_KEYS[k]; }
+
   document.addEventListener('keydown', function (e) {
+    var key = e.key || '';
+
+    // 송구영신 오프닝: 아무 키나 누르면 퀴즈 안내(홈)로 전환
+    if (openingOpen) {
+      if (isOpModifierOnly(key)) return;
+      if (openingLeaving) { e.preventDefault(); return; }
+      if (!e.ctrlKey && !e.altKey && !e.metaKey && key !== 'F5' && key !== 'F11' && key !== 'F12') e.preventDefault();
+      leaveOpeningToHome();
+      return;
+    }
+
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    var key = e.key;
 
     // 블랙스크린이 켜져 있으면 아무 동작 키로도 닫는다
     if (state.blackout) {
       e.preventDefault();
       setBlackout(false);
       return;
-    }
-
-    // 송구영신 오프닝: Space / Enter / → / PageDown(포인터) 로 퀴즈 시작
-    if (openingOpen) {
-      var tgtOp = e.target;
-      if (openingLeaving) {
-        if (isNextKey(key) || key === 'Escape') e.preventDefault();
-        return;
-      }
-      if (tgtOp && tgtOp.id === 'op-vol' && (key === 'ArrowLeft' || key === 'ArrowRight' || key === 'ArrowUp' || key === 'ArrowDown')) {
-        return; /* 볼륨 슬라이더는 자체 키 조작에 맡김 */
-      }
-      var onOpBtn = tgtOp && tgtOp.closest && tgtOp.closest('#view-opening button');
-      if (key === 'Enter' || key === ' ' || key === 'Spacebar') {
-        if (onOpBtn) return; /* 포커스된 버튼은 자체 클릭으로 처리 */
-        e.preventDefault();
-        leaveOpeningToHome();
-        return;
-      }
-      if (key === 'ArrowRight' || key === 'ArrowDown' || key === 'PageDown' || key === 'Escape') {
-        e.preventDefault();
-        leaveOpeningToHome();
-        return;
-      }
-      return; /* 오프닝 중에는 다른 단축키가 뒤 화면을 건드리지 않게 */
     }
 
     // 인트로 표시 중에는 아무 키나 즉시 스킵 (진행 단계는 건드리지 않음)
